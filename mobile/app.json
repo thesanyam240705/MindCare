@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "MindCare",
+    "slug": "mindcare-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#f7f8f4"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.mindcare.academic"
+    },
+    "android": {
+      "package": "com.mindcare.academic",
+      "adaptiveIcon": {
+        "backgroundColor": "#e8f1e8",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}
