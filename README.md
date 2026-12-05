@@ -1,23 +1,24 @@
 # MindCare — AI-Powered Mental Wellness and Early Screening Platform
 
-**Milestone 1 starter:** A working React + Flask prototype featuring a privacy-first check-in API, safety-resource UI, automated tests, and a reproducible NLP experiment scaffold.
+**Milestone 2 starter:** A cross-platform web (`React + Vite`) and mobile (`Expo React Native + TypeScript`) prototype featuring a privacy-first check-in API, daily affirmations, mood journal, self-care planner, calm toolkit, safety resources, automated tests, and a reproducible NLP experiment scaffold.
 
 > **Important safety boundary:** this is an academic prototype, not a medical device or clinical service. The included five-item check-in is custom and unvalidated. Its total is a reflection aid only; it does not screen for, diagnose, or predict a mental-health condition. Do not present it as PHQ-9/GAD-7 or as a validated score. A qualified mental-health professional should review any clinical screening workflow before it is used with real users.
 
 ## 1. Architecture
 
 ```text
-Browser (React + Vite)
-    |
-    | JSON over localhost
-    v
-Flask API (validation + transparent check-in logic)
-    |-- /api/health
-    |-- /api/check-in     (stateless; no DB writes)
-    |-- /api/language-signal (reserved for a locally trained research model)
+Web Browser (React + Vite)   |
+                             |--> JSON over HTTP (localhost / LAN)
+Mobile App (Expo RN + TS)    |
+                                   v
+                            Flask API (backend/app.py)
+                              |-- /api/health
+                              |-- /api/check-in        (stateless; no DB writes)
+                              |-- /api/affirmation     (daily supportive prompts)
+                              |-- /api/language-signal (loads ml/artifacts/model.joblib when trained)
 
 Offline ML experiment
-    labeled public dataset -> TF-IDF + Logistic Regression -> held-out metrics + model artifact
+    labeled public dataset -> TF-IDF + classifier -> held-out metrics + model artifact
 ```
 
 The starter deliberately does not store answers, journal text, names, emails, or IP-linked profile data in a database. MongoDB, user accounts, and history should be added only after defining consent, deletion, access control, retention, and security requirements.
@@ -62,6 +63,19 @@ npm run dev
 ```
 
 Open the local application URL displayed by Vite (normally `http://localhost:5173`). The Vite development proxy forwards all `/api` requests to the Flask backend.
+
+## 4b. Run the mobile app (iOS & Android via Expo Go)
+
+Open a terminal in `MindCare/mobile`:
+
+```bash
+npm install
+npx expo start
+```
+
+1. Install **Expo Go** (free) on your iPhone or Android phone and scan the QR code.
+2. Ensure the Flask backend is running (`backend/.venv/bin/python backend/app.py`, listening on `0.0.0.0:5000`).
+3. In the mobile app, open **Support → Flask Backend URL**, enter `http://<YOUR_LAPTOP_LAN_IP>:5000`, and tap **Save & Test Connection**. See `mobile/README.md` for hotspot/tunnel tips and free Android `.apk` builds via EAS Build.
 
 ## 5. Run tests
 

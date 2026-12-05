@@ -3,11 +3,12 @@
 ## Proposed major modules
 
 1. Consent and privacy notice (before optional storage or text analysis).
-2. Reflective daily check-in, then reviewed standardized instrument integration.
-3. Wellness activities: breathing, mindful breaks, journaling prompts, and resource navigation.
-4. Optional NLP research panel (trained offline; explicit opt-in; never a diagnostic result).
-5. Mood/history dashboard only after users opt into storage; include deletion/export.
-6. Admin/clinician view only if institutionally and clinically governed; no unreviewed risk ranking.
+2. Cross-platform interfaces: Web (`frontend/` React + Vite) and Mobile (`mobile/` Expo React Native + TypeScript for iOS and Android).
+3. Reflective daily check-in, then reviewed standardized instrument integration.
+4. Wellness activities: breathing exercises, grounding, mood journal, self-care planner, and support resource navigation.
+5. Optional multi-class NLP research panel (trained offline on a licensed public dataset; explicit opt-in; never a diagnostic result).
+6. Mood/history dashboard with on-device storage first; backend persistence only after users opt into storage with deletion/export.
+7. Admin/clinician view only if institutionally and clinically governed; no unreviewed risk ranking.
 
 ## Candidate research question
 
