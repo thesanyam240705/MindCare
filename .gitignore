@@ -20,3 +20,5 @@ ml/artifacts/
 .DS_Store
 .vscode/
 .idea/
+
+.venv/
