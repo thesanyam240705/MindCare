@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Activity, ArrowRight, Check, ChevronLeft, HeartHandshake, Leaf, LockKeyhole, MessageCircleHeart, ShieldCheck, Sparkles, Wind, X } from 'lucide-react'
 import { submitCheckIn } from '../api.js'
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router-dom'
 
 const questions = [
   { key: 'mood', title: 'I have felt low or down.', area: 'Mood' },
@@ -97,24 +97,16 @@ export default function Home() {
     <div className="app-shell">
       <header className="topbar">
         <a className="brand" href="#top" aria-label="MindCare home"><span className="brand-icon"><Leaf size={20} /></span><span>mindcare<span className="brand-period">.</span></span></a>
-       
-<nav className="topnav">
-  <a href="#how-it-works">How it works</a>
-
-  <Link to="/dashboard">Dashboard</Link>
-  <Link to="/journal">Journal</Link>
-  <Link to="/planner">Planner</Link>
-  <Link to="/toolkit">Toolkit</Link>
-  <Link to="/support">Support</Link>
-
-  <button
-    className="support-link"
-    onClick={() => setShowSafety(true)}
-  >
-    <HeartHandshake size={16} /> Get support
-  </button>
-</nav>
-
+        <nav className="topnav">
+          <a href="#how-it-works">How it works</a>
+          <Link to="/dashboard">Dashboard</Link>
+          <Link to="/language-checkin">Language check-in</Link>
+          <Link to="/journal">Journal</Link>
+          <Link to="/planner">Planner</Link>
+          <Link to="/toolkit">Toolkit</Link>
+          <Link to="/support">Support</Link>
+          <button className="support-link" onClick={() => setShowSafety(true)}><HeartHandshake size={16} /> Get support</button>
+        </nav>
       </header>
 
       <main id="top">
@@ -144,7 +136,6 @@ export default function Home() {
 
         <section className="checkin-section" id="check-in">
           <div className="section-heading"><p className="eyebrow">Your personal check-in</p><h2>How have things been lately?</h2><p>Think about the last couple of weeks. Choose what feels closest to your experience. There are no right or wrong answers.</p></div>
-
           {!result ? <div className="checkin-card">
             <div className="card-topline"><span>WELLNESS REFLECTION</span><span>{step + 1} <i>/</i> {questions.length}</span></div>
             <div className="progress-track"><span style={{ width: `${((step + 1) / questions.length) * 100}%` }} /></div>

@@ -27,6 +27,12 @@ def test_language_signal_requires_text_and_model():
     missing_text = client.post("/api/language-signal", json={})
     assert missing_text.status_code == 400
 
-    unconfigured = client.post("/api/language-signal", json={"text": "Feeling stressed today."})
+    unconfigured = client.post(
+    "/api/language-signal",
+    json={
+        "text": "Feeling stressed today.",
+        "consent": True
+    }
+)
     # Returns 503 unless an evaluated ml/artifacts/model.joblib exists locally.
     assert unconfigured.status_code in (200, 503)

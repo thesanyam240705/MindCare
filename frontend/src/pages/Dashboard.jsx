@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Activity, ArrowRight, BookOpen, CalendarCheck, Heart, Sparkles, Wind } from 'lucide-react'
+import { Activity, ArrowRight, BookOpen, BrainCircuit, CalendarCheck, Heart, Sparkles, Wind } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { getDailyAffirmation } from '../api.js'
 
@@ -47,7 +47,7 @@ export default function Dashboard() {
         const message = await getDailyAffirmation()
         if (message) setAffirmation(message)
       } catch {
-        // fall back to the default message above
+        // Fall back to the default message above.
       }
     }
     loadAffirmation()
@@ -69,13 +69,8 @@ export default function Dashboard() {
         const lastSevenDays = Array.from({ length: 7 }, (_, index) => {
           const date = new Date()
           date.setDate(date.getDate() - (6 - index))
-          return {
-            key: getLocalDateKey(date),
-            total: 0,
-            count: 0,
-          }
+          return { key: getLocalDateKey(date), total: 0, count: 0 }
         })
-
         saved.forEach((entry) => {
           const key = getLocalDateKey(entry.date || new Date())
           const summary = lastSevenDays.find((item) => item.key === key)
@@ -83,12 +78,10 @@ export default function Dashboard() {
           summary.total += scoreMap[entry.mood] || 0
           summary.count += 1
         })
-
-        const nextSummary = lastSevenDays.map((item) => ({
+        setMoodSummary(lastSevenDays.map((item) => ({
           ...item,
           average: item.count ? Math.round((item.total / item.count) * 10) / 10 : 0,
-        }))
-        setMoodSummary(nextSummary)
+        })))
       } catch {
         setMoodSummary([])
       }
@@ -98,7 +91,6 @@ export default function Dashboard() {
     const syncMoodSummary = () => loadMoodSummary()
     window.addEventListener('mindcare-data-updated', syncMoodSummary)
     window.addEventListener('storage', syncMoodSummary)
-
     return () => {
       window.removeEventListener('mindcare-data-updated', syncMoodSummary)
       window.removeEventListener('storage', syncMoodSummary)
@@ -112,11 +104,11 @@ export default function Dashboard() {
       <PageHeading eyebrow="Your space" title="A little check-in with yourself." description="Use this space to reflect, try a calming activity, and keep track of small steps that support your wellbeing." />
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
         <FeatureCard icon={Activity} title="Daily reflection" description="Pause and notice how you have been feeling." to="/#check-in" action="Start a check-in" />
+        <FeatureCard icon={BrainCircuit} title="AI language check-in" description="Explore non-diagnostic language patterns in a written reflection." to="/language-checkin" action="Check language signal" />
         <FeatureCard icon={BookOpen} title="Mood journal" description="Put a few words to what is on your mind." to="/journal" action="Open journal" />
         <FeatureCard icon={CalendarCheck} title="Self-care planner" description="Set gentle intentions and nourish your routine." to="/planner" action="Open planner" />
         <FeatureCard icon={Wind} title="Calm toolkit" description="Try a breathing or grounding exercise." to="/toolkit" action="Explore toolkit" />
       </div>
-
       <section style={{ ...cardStyle, marginTop: 18, background: '#e7f0e5', display: 'flex', gap: 16, alignItems: 'center' }}>
         <span style={{ width: 48, height: 48, flexShrink: 0, display: 'grid', placeItems: 'center', background: '#d5e7d4', color: green, borderRadius: 15 }}><Heart size={23} /></span>
         <div>
@@ -125,7 +117,6 @@ export default function Dashboard() {
           <p style={{ margin: '7px 0 0', color: muted, fontSize: 13, lineHeight: 1.7 }}>There is no need to solve everything at once. Choose one manageable next step for today.</p>
         </div>
       </section>
-
       <section style={{ ...cardStyle, marginTop: 18, display: 'grid', gap: 20 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <span style={{ width: 42, height: 42, borderRadius: 14, background: paleGreen, color: green, display: 'grid', placeItems: 'center' }}><Sparkles size={20} /></span>
@@ -134,7 +125,6 @@ export default function Dashboard() {
             <h2 style={{ margin: 0, fontSize: 18, color: '#273a32' }}>“{affirmation}”</h2>
           </div>
         </div>
-
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <p className="eyebrow" style={{ margin: 0 }}>Mood trend</p>
@@ -144,20 +134,9 @@ export default function Dashboard() {
             {moodSummary.map((item) => (
               <div key={item.key} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
                 <div style={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'end', minHeight: 92 }}>
-                  <div
-                    title={item.average ? `${item.average}/5 mood average` : 'No entries'}
-                    style={{
-                      width: '100%',
-                      maxWidth: 26,
-                      height: `${Math.max(8, (item.average / trendMax) * 80)}px`,
-                      background: item.average ? '#7da98a' : '#edf1ee',
-                      borderRadius: '8px 8px 0 0',
-                    }}
-                  />
+                  <div title={item.average ? `${item.average}/5 mood average` : 'No entries'} style={{ width: '100%', maxWidth: 26, height: `${Math.max(8, (item.average / trendMax) * 80)}px`, background: item.average ? '#7da98a' : '#edf1ee', borderRadius: '8px 8px 0 0' }} />
                 </div>
-                <span style={{ fontSize: 10, color: muted, textTransform: 'uppercase', letterSpacing: '.8px' }}>
-                  {new Date(item.key).toLocaleDateString('en-US', { weekday: 'short' })}
-                </span>
+                <span style={{ fontSize: 10, color: muted, textTransform: 'uppercase', letterSpacing: '.8px' }}>{new Date(item.key).toLocaleDateString('en-US', { weekday: 'short' })}</span>
               </div>
             ))}
           </div>

@@ -6,10 +6,10 @@ import Dashboard from './pages/Dashboard.jsx'
 import Toolkit from './pages/Toolkit.jsx'
 import Support from './pages/Support.jsx'
 import Planner from './pages/Planner.jsx'
+import LanguageSignal from './pages/LanguageSignal.jsx'
 
 const green = '#2e6e56'
 const paleGreen = '#e8f1e8'
-
 const pageStyle = {
   maxWidth: 1440,
   margin: '0 auto',
@@ -30,6 +30,7 @@ const contentStyle = {
 function PageLayout({ children }) {
   const navItems = [
     { to: '/dashboard', label: 'Dashboard' },
+    { to: '/language-checkin', label: 'Language check-in' },
     { to: '/journal', label: 'Mood journal' },
     { to: '/planner', label: 'Self-care planner' },
     { to: '/toolkit', label: 'Calm toolkit' },
@@ -53,9 +54,7 @@ function PageLayout({ children }) {
           ))}
         </nav>
       </header>
-
       <main style={contentStyle}>{children}</main>
-
       <footer className="footer" style={{ gap: 16, flexWrap: 'wrap' }}>
         <Link className="brand footer-brand" to="/">
           <span className="brand-icon"><Leaf size={17} /></span>
@@ -77,6 +76,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/dashboard" element={<PageLayout><Dashboard /></PageLayout>} />
+      <Route path="/language-checkin" element={<PageLayout><LanguageSignal /></PageLayout>} />
       <Route path="/journal" element={<PageLayout><Journal /></PageLayout>} />
       <Route path="/planner" element={<PageLayout><Planner /></PageLayout>} />
       <Route path="/toolkit" element={<PageLayout><Toolkit /></PageLayout>} />
