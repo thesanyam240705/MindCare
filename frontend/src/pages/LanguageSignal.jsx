@@ -207,7 +207,7 @@ export default function LanguageSignal() {
 
       <aside style={{ marginTop: 18, border: `1px solid ${border}`, borderRadius: 15, padding: 16, background: '#f8faf6' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: green, marginBottom: 6 }}><ShieldCheck size={17} /><strong style={{ fontSize: 12 }}>A note about this feature</strong></div>
-        <p style={{ color: muted, fontSize: 11, lineHeight: 1.7, margin: 0 }}>This academic research prototype is not a medical device, clinical screening instrument, diagnosis, or crisis detector. A low-stress or normal prediction must never be used to dismiss distress. For immediate danger in India, call 112. Tele-MANAS is available at 14416.</p>
+        <p style={{ color: muted, fontSize: 11, lineHeight: 1.7, margin: 0 }}>This model compares word and character patterns from public Reddit text. It correctly classified 73.6% of a held-out set of 715 samples; that is not confidence in this result or clinical accuracy. This academic prototype is not a medical device, screening instrument, diagnosis, or crisis detector. A non-stress prediction must never be used to dismiss distress. For immediate danger in India, call 112. Tele-MANAS is available at 14416.</p>
       </aside>
     </>
   )

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Activity, ArrowRight, BookOpen, BrainCircuit, CalendarCheck, Heart, Sparkles, Wind } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { getDailyAffirmation } from '../api.js'
 
 const green = '#2e6e56'
@@ -38,8 +38,14 @@ function FeatureCard({ icon: Icon, title, description, to, action }) {
 }
 
 export default function Dashboard() {
+  const location = useLocation()
+  const latestCheckIn = location.state?.checkInResult
   const [affirmation, setAffirmation] = useState('Take this one gentle step at a time.')
   const [moodSummary, setMoodSummary] = useState([])
+
+  useEffect(() => {
+    if (latestCheckIn) window.scrollTo(0, 0)
+  }, [latestCheckIn])
 
   useEffect(() => {
     async function loadAffirmation() {
@@ -102,6 +108,28 @@ export default function Dashboard() {
   return (
     <>
       <PageHeading eyebrow="Your space" title="A little check-in with yourself." description="Use this space to reflect, try a calming activity, and keep track of small steps that support your wellbeing." />
+      {latestCheckIn && (
+        <section style={{ ...cardStyle, marginBottom: 18 }} aria-live="polite">
+          <p className="eyebrow" style={{ marginTop: 0 }}>Your completed check-in</p>
+          <h2 style={{ margin: '0 0 10px', fontSize: 20, color: '#273a32' }}>Your reflection summary</h2>
+          <p style={{ margin: '0 0 16px', color: muted, fontSize: 13, lineHeight: 1.7 }}>
+            Your responses added up to <strong>{latestCheckIn.total} out of {latestCheckIn.max_total}</strong> on the five reflection prompts.
+          </p>
+          {latestCheckIn.focus_areas?.length > 0 && (
+            <div style={{ marginBottom: 14 }}>
+              <p className="eyebrow" style={{ margin: '0 0 8px' }}>Areas you marked most often</p>
+              <p style={{ margin: 0, color: muted, fontSize: 13, lineHeight: 1.7 }}>{latestCheckIn.focus_areas.join(' · ')}</p>
+            </div>
+          )}
+          <div style={{ marginBottom: 14 }}>
+            <p className="eyebrow" style={{ margin: '0 0 8px' }}>A small next step</p>
+            {latestCheckIn.suggestions.map((suggestion) => (
+              <p key={suggestion} style={{ margin: '0 0 6px', color: muted, fontSize: 13, lineHeight: 1.7 }}>{suggestion}</p>
+            ))}
+          </div>
+          <p style={{ margin: 0, color: muted, fontSize: 11, lineHeight: 1.7 }}>{latestCheckIn.notice}</p>
+        </section>
+      )}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
         <FeatureCard icon={Activity} title="Daily reflection" description="Pause and notice how you have been feeling." to="/#check-in" action="Start a check-in" />
         <FeatureCard icon={BrainCircuit} title="AI language check-in" description="Explore non-diagnostic language patterns in a written reflection." to="/language-checkin" action="Check language signal" />

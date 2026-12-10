@@ -1,8 +1,8 @@
 # MindCare Language-Signal Model Card
 
-**Document version:** 1.0  
-**Model version:** v0.1  
-**Last updated:** 8 December 2026
+**Document version:** 1.3  
+**Model version:** v0.4  
+**Last updated:** 11 December 2026
 
 ## 1. Model Details
 
@@ -11,8 +11,8 @@
 | **Model Name** | MindCare Language-Signal Classifier |
 | **Repository** | `thesanyam240705/MindCare` |
 | **Maintainer** | Sanyam Gupta / `@thesanyam240705` |
-| **Model Version & Date** | `v0.1 — 2026-12-08` |
-| **Architecture** | `TfidfVectorizer` (unigrams and bigrams, English stop words, sublinear TF) + `LogisticRegression` (`class_weight="balanced"`) |
+| **Model Version & Date** | `v0.4 — 2026-12-10` |
+| **Architecture** | Word and character TF-IDF features (`FeatureUnion`) + `LinearSVC` (`class_weight="balanced"`) |
 | **Training Script** | `ml/train_stress_model.py` |
 | **Artifact Path** | `ml/artifacts/model.joblib` (intended for use by `POST /api/language-signal` in `backend/app.py`) |
 | **Metrics Artifact** | `ml/artifacts/metrics.json` |
@@ -21,22 +21,22 @@
 
 The training script's default configuration for this run used:
 
-- TF-IDF lowercase normalization, English stop-word removal, and `ngram_range=(1, 2)`.
-- A maximum vocabulary size of 20,000 features, `sublinear_tf=True`, and `min_df=2`.
-- Logistic Regression with `C=1.0`, `max_iter=1000`, `class_weight="balanced"`, and `random_state=42`.
+- Word TF-IDF with lowercase normalization, `ngram_range=(1, 2)`, up to 50,000 features, `sublinear_tf=True`, and `min_df=2`; English stop words are retained so negations are not removed.
+- Character-boundary TF-IDF with `analyzer="char_wb"`, `ngram_range=(3, 5)`, up to 30,000 features, `sublinear_tf=True`, and `min_df=2`.
+- `LinearSVC(C=1.0, class_weight="balanced", random_state=42)`.
 
 ## 2. Intended Use & Safety Boundaries
 
 ### Intended use
 
-- Academic prototype and opt-in self-reflection aid inside the MindCare web and mobile apps.
-- Produces a **non-diagnostic language signal** from submitted text to support reflection and surface appropriate wellness resources.
+- Academic prototype and opt-in self-reflection aid inside the MindCare web app.
+- Predicts the dataset's binary `stress` / `non_stress` text labels; it is not a measure of an individual's mental-health status.
 - May be presented alongside supportive features such as the Calm Toolkit, Self-Care Planner, and crisis-support information.
 
 ### Out-of-scope uses — do not use for
 
 - **Medical diagnosis or clinical assessment.** Predictions must not be presented as a diagnosis, medical assessment, or equivalent to validated clinical instruments such as PHQ-9 or GAD-7.
-- **Standalone suicide or crisis detection.** The `suicidal` class is a text category learned from the training dataset. The model must not be used to determine whether a person is safe, to rule out risk, or to make automated clinical decisions. Any high-risk language handling in `backend/app.py` should only surface supportive safety resources and human-help prompts.
+- **Suicide or crisis detection.** The model has no suicide or crisis label and must not be used to determine whether a person is safe, rule out risk, or make automated clinical decisions.
 - **Surveillance, employment screening, eligibility decisions, or non-consensual profiling.** Users must explicitly opt in before their text is submitted for analysis.
 - **Automated treatment or triage decisions.** The model is not designed or validated for these purposes.
 
@@ -53,25 +53,24 @@ These resources should be displayed as supportive options when appropriate. Mode
 
 | Field | Value |
 | :--- | :--- |
-| **Selected dataset** | Mental Health Text Classification (4-Class Kaggle dataset) |
-| **Source** | [Kaggle: `priyangshumukherjee/mental-health-text-classification-dataset`](https://www.kaggle.com/datasets/priyangshumukherjee/mental-health-text-classification-dataset) |
-| **Training CSV** | `mental_heath_unbanlanced.csv` |
-| **Test CSV** | `mental_health_combined_test.csv` |
-| **Dataset preset** | `kaggle4` |
-| **Classes** | `anxiety`, `depression`, `normal`, `suicidal` |
-| **Split method** | Explicit held-out test CSV (`explicit_test_csv`); no random split was performed by this run |
+| **Selected dataset** | Dreaddit stress-analysis Reddit segments (Kaggle mirror) |
+| **Source** | [Kaggle: `ruchi798/stress-analysis-in-social-media`](https://www.kaggle.com/datasets/ruchi798/stress-analysis-in-social-media); based on Turcan & McKeown (2019) |
+| **Dataset terms** | Kaggle lists "Other (specified in description)" and the description says research/educational use; review upstream provenance and Reddit terms before reuse or redistribution |
+| **Training CSV** | `dreaddit-train.csv` |
+| **Test CSV** | `dreaddit-test.csv` |
+| **Dataset preset** | `dreaddit` |
+| **Classes** | `non_stress`, `stress` |
+| **Split method** | Supplied, separate train/test CSVs (`explicit_test_csv`) |
 
-The training CSV contained 48,942 usable samples after the training script's cleaning steps. The held-out test CSV contained 992 usable samples, with 248 samples in each class.
+The training CSV contained 2,819 usable samples after cleaning. The held-out test CSV contained 715 usable samples. A check of the raw CSVs found no shared `post_id` values between the supplied train and test splits.
 
 ### Class distribution
 
 | Class | Training samples | Test samples |
 | :--- | ---: | ---: |
-| Anxiety | 5,326 | 248 |
-| Depression | 14,263 | 248 |
-| Normal | 18,151 | 248 |
-| Suicidal | 11,202 | 248 |
-| **Total** | **48,942** | **992** |
+| Non-stress | 1,337 | 346 |
+| Stress | 1,482 | 369 |
+| **Total** | **2,819** | **715** |
 
 ### Preprocessing
 
@@ -83,62 +82,56 @@ The training script applies the following preprocessing:
 4. Removes exact duplicate text rows within each CSV being loaded.
 5. Uses the cleaned training and held-out test CSVs as separate inputs.
 
-**Evaluation caveat:** The script deduplicates rows within each CSV. The reported run does not establish whether identical or near-identical text appears across the training and test CSVs. Cross-file overlap should be checked before treating this score as a definitive estimate of generalization.
+**Evaluation caveat:** The raw split has no shared post IDs, but exact or near-duplicate text overlap was not independently audited. This score should not be treated as a definitive estimate of generalization.
 
 ### Other supported dataset option
 
-The training script also supports Dreaddit CSVs with `text` and `label` columns and the labels `non_stress` and `stress`. **Dreaddit was not used for the v0.1 results reported in this model card.**
+The training script also supports four-class CSVs with `text`/`statement` and `status` columns. That four-class dataset was used for earlier experiments, not for the v0.4 artifact reported here.
 
 ## 4. Quantitative Evaluation
 
-The following results are taken from `ml/artifacts/metrics.json`, generated on **8 December 2026**.
+The following results are taken from `ml/artifacts/metrics.json`, generated on **10 December 2026**.
 
 ### Overall performance
 
 | Metric | Score |
 | :--- | ---: |
-| **Accuracy** | **0.7581 (75.81%)** |
-| **Macro F1** | **0.7564 (75.64%)** |
-| **Weighted F1** | **0.7564 (75.64%)** |
-| **Training samples** | **48,942** |
-| **Test samples** | **992** |
+| **Accuracy** | **0.7357 (73.57%)** |
+| **Macro F1** | **0.7349 (73.49%)** |
+| **Weighted F1** | **0.7354 (73.54%)** |
+| **Training samples** | **2,819** |
+| **Test samples** | **715** |
 
-The model correctly classified 752 of the 992 test samples. The test set is balanced, with 248 samples per class; consequently, macro and weighted F1 are equal to the reported precision shown to four decimal places.
+The model correctly classified 526 of the 715 test samples. Candidate comparisons used a stratified validation split from training data; the displayed result is from the supplied held-out test CSV. These results are substantially lower than the earlier four-class experiment and should not be compared as if they were the same task.
 
 ### Per-class performance
 
 | Class | Precision | Recall | F1-score | Support |
 | :--- | ---: | ---: | ---: | ---: |
-| Anxiety | 0.8120 | 0.7661 | 0.7884 | 248 |
-| Depression | 0.6652 | 0.6089 | 0.6358 | 248 |
-| Normal | 0.8062 | 0.8387 | 0.8221 | 248 |
-| Suicidal | 0.7436 | 0.8185 | 0.7793 | 248 |
+| Non-stress | 0.7372 | 0.7052 | 0.7208 | 346 |
+| Stress | 0.7344 | 0.7642 | 0.7490 | 369 |
 
-The depression class had the lowest F1-score in this evaluation. This indicates a weaker result for that class on this particular test set and is an area for further investigation. These figures are dataset metrics, not clinical sensitivity or diagnostic performance.
+The model misses 87 of 369 stress-labeled test examples and labels 102 of 346 non-stress examples as stress. These figures describe this dataset only, not real-world or clinical performance.
 
 ### Confusion matrix
 
-Rows are actual labels and columns are predicted labels. Label order: `anxiety`, `depression`, `normal`, `suicidal`.
+Rows are actual labels and columns are predicted labels. Label order: `non_stress`, `stress`.
 
-| Actual \\ Predicted | Anxiety | Depression | Normal | Suicidal |
-| :--- | ---: | ---: | ---: | ---: |
-| **Anxiety** | 190 | 31 | 14 | 13 |
-| **Depression** | 23 | 151 | 23 | 51 |
-| **Normal** | 15 | 19 | 208 | 6 |
-| **Suicidal** | 6 | 26 | 13 | 203 |
+| Actual \\ Predicted | Non-stress | Stress |
+| :--- | ---: | ---: |
+| **Non-stress** | 244 | 102 |
+| **Stress** | 87 | 282 |
 
-In this test set, 13 of the 248 samples labelled `suicidal` were predicted as `normal`. This is a concrete example of why a `normal` output must never be used to dismiss distress or to assure a user that they are safe.
+This confusion matrix reflects dataset labels only. A `non_stress` prediction must never be used to dismiss someone's distress.
 
 ### Top influential terms — explainability check
 
-The following are the top weighted terms reported by the fitted Logistic Regression model. They are model features, not clinical indicators or proof of a person's mental state.
+The following are examples of top weighted word features reported by the fitted LinearSVC model. Character features are also used by the classifier. These are model features, not clinical indicators or proof of a person's mental state.
 
-- **Anxiety:** `anxiety`, `anxious`, `restless`, `nervous`, `worried`
-- **Depression:** `depression`, `depressed`, `wa`, `doe`, `life`
-- **Normal:** `wa`, `url`, `ptsd`, `ðÿ`, `don`
-- **Suicidal:** `suicide`, `suicidal`, `kill`, `https`, `die`
+- **Stress:** `me`, `my`, `what to`, `am`, `from him`
+- **Non-stress:** `met`, `for the`, `her`, `she was`, `we`
 
-Some influential terms appear to be text-cleaning or encoding artefacts (for example, `wa`, `doe`, `url`, `https`, and `ðÿ`). These should be reviewed in a future preprocessing experiment. The current model's results should not be interpreted as evidence that these words have any clinical meaning.
+Some influential terms are context-dependent social-media phrases. They should not be interpreted as clinical indicators.
 
 ## 5. Limitations, Bias & Robustness Risks
 
@@ -146,9 +139,10 @@ Some influential terms appear to be text-cleaning or encoding artefacts (for exa
 - **Language and cultural coverage:** The training data is predominantly English-language social-media text. Indian English idioms, Hinglish, regional languages, and culturally specific expressions may have higher error rates; these have not been separately evaluated.
 - **False positives and false negatives:** Short statements, sarcasm, metaphors, negation, quotations, or discussion of another person's experience may be misclassified. A `normal` prediction must never be used to dismiss distress.
 - **Lexical shortcuts:** TF-IDF represents surface-level word and n-gram patterns. Logistic Regression does not understand the user's broader context, intent, circumstances, or emotional state.
-- **Class-specific performance:** Depression had the lowest F1-score (0.6358) in this evaluation. Performance may differ on new or real-world text.
-- **Test-set representativeness:** The test set has exactly 248 examples per class. Its balance is useful for comparing class performance but may not reflect the prevalence of language categories in real use.
-- **Potential train/test overlap:** Cross-file duplicate and near-duplicate checks were not reported for this run and remain a validation task.
+- **Class-specific performance:** Stress recall was 0.7642 and non-stress recall was 0.7052 on this test set. New text may behave differently.
+- **Observed domain mismatch:** The sample reflection about feeling overwhelmed and difficulty concentrating was classified as stress by this model. That is a dataset-label prediction, not a valid assessment of a person.
+- **Test-set representativeness:** The supplied test set contains 346 non-stress and 369 stress samples; this distribution may not reflect real use.
+- **Potential text overlap:** No shared post IDs were observed across the supplied split, but exact/near-duplicate text overlap has not been independently ruled out.
 - **No clinical validation:** No clinical study, clinician review, or validation against a validated mental-health instrument is reported for this model.
 
 ## 6. Privacy, Consent & Data Handling
@@ -172,10 +166,10 @@ Run commands from the repository root.
 pip install -r ml/requirements.txt
 ```
 
-### Reproduce the Kaggle 4-class run using KaggleHub
+### Reproduce the stress/non-stress run using KaggleHub
 
 ```bash
-python ml/train_stress_model.py --use-kagglehub --dataset kaggle4
+python ml/train_stress_model.py --use-kagglehub --kaggle-dataset ruchi798/stress-analysis-in-social-media --dataset dreaddit
 ```
 
 The script discovers CSV files in the downloaded dataset directory and selects a training CSV and, when available, a test CSV. Check the printed filenames to confirm that the intended files were selected.
@@ -184,9 +178,9 @@ The script discovers CSV files in the downloaded dataset directory and selects a
 
 ```bash
 python ml/train_stress_model.py \
-  --dataset kaggle4 \
-  --train-csv ml/data/mental_heath_unbanlanced.csv \
-  --test-csv ml/data/mental_health_combined_test.csv
+  --dataset dreaddit \
+  --train-csv ml/data/dreaddit-train.csv \
+  --test-csv ml/data/dreaddit-test.csv
 ```
 
 ### Verify generated artifacts
@@ -208,13 +202,13 @@ pytest -q backend/tests
 
 | Field | Value |
 | :--- | :--- |
-| **Model version** | `v0.1` |
-| **Training timestamp (UTC)** | `2026-12-08T09:02:07.320988+00:00` |
-| **Dataset preset** | `kaggle4` |
+| **Model version** | `v0.4` |
+| **Training timestamp (UTC)** | `2026-12-10T22:18:29.902455+00:00` |
+| **Dataset preset** | `dreaddit` |
 | **Split mode** | `explicit_test_csv` |
-| **Accuracy** | `0.7581` |
-| **Macro F1** | `0.7564` |
-| **Weighted F1** | `0.7564` |
+| **Accuracy** | `0.7357` |
+| **Macro F1** | `0.7349` |
+| **Weighted F1** | `0.7354` |
 | **Model artifact** | `ml/artifacts/model.joblib` |
 | **Metrics artifact** | `ml/artifacts/metrics.json` |
 

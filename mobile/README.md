@@ -16,7 +16,7 @@ Mobile companion for **MindCare**, matching the web frontend's sage/cream palett
    ```bash
    backend/.venv/bin/python backend/app.py
    ```
-   *(Flask binds to `0.0.0.0:5000` by default so devices on the same Wi-Fi/hotspot can reach it.)*
+   *(Flask binds to `0.0.0.0:5001` by default so devices on the same Wi-Fi/hotspot can reach it.)*
 
 2. Start Expo in `mobile/`:
    ```bash
@@ -26,7 +26,7 @@ Mobile companion for **MindCare**, matching the web frontend's sage/cream palett
 
 3. Open **Expo Go** on your iPhone or Android phone (free on App Store / Play Store) and scan the QR code.
    - If your campus Wi-Fi blocks local device connections, switch to a mobile hotspot or run `npx expo start --tunnel`.
-   - Inside the app, tap **Support** (top-right) -> **Flask Backend URL**, enter `http://<YOUR_LAPTOP_LAN_IP>:5000`, and tap **Save & Test Connection**.
+   - Inside the app, tap **Support** (top-right) -> **Flask Backend URL**, enter `http://<YOUR_LAPTOP_LAN_IP>:5001`, and tap **Save & Test Connection**.
 
 ## Build a Standalone Android `.apk` (Free via EAS Build)
 ```bash

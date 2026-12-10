@@ -18,9 +18,19 @@ The example rows above are placeholders, not a dataset. Do not commit your datas
 
 ## Run
 
+To train the stress/non-stress model using the Kaggle Dreaddit mirror used for the current local demo:
+
+```bash
+python ml/train_stress_model.py --use-kagglehub --kaggle-dataset ruchi798/stress-analysis-in-social-media --dataset dreaddit
+```
+
+The Kaggle page describes the data as for research and educational use and lists its license as "Other (specified in description)." Review the page and Reddit's terms before reuse or redistribution. The training and test files are downloaded to the KaggleHub cache and are not committed to this repository.
+
+To train with your own permitted dataset, use:
+
 ```bash
 pip install -r ml/requirements.txt
-python ml/train_stress_model.py --csv ml/data/dataset.csv --text-column text --label-column label
+python ml/train_stress_model.py --train-csv ml/data/dataset.csv --text-col text --label-col label
 ```
 
 Outputs: `ml/artifacts/model.joblib` and `ml/artifacts/metrics.json`.

@@ -28,7 +28,6 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     accuracy_score,
     classification_report,
@@ -36,7 +35,8 @@ from sklearn.metrics import (
     f1_score,
 )
 from sklearn.model_selection import train_test_split
-from sklearn.pipeline import Pipeline
+from sklearn.pipeline import FeatureUnion, Pipeline
+from sklearn.svm import LinearSVC
 
 DEFAULT_KAGGLE_DATASET = "priyangshumukherjee/mental-health-text-classification-dataset"
 DEFAULT_MODEL_PATH = Path(__file__).resolve().parent / "artifacts" / "model.joblib"
@@ -200,25 +200,41 @@ def load_dataframe(
 
 
 def build_pipeline(max_features: int, ngram_max: int, c_value: float) -> Pipeline:
-    """Create a TF-IDF + balanced Logistic Regression pipeline."""
+    """Create a word/character TF-IDF + balanced LinearSVC pipeline."""
     return Pipeline(
         steps=[
             (
-                "tfidf",
-                TfidfVectorizer(
-                    lowercase=True,
-                    stop_words="english",
-                    ngram_range=(1, ngram_max),
-                    max_features=max_features,
-                    sublinear_tf=True,
-                    min_df=2,
+                "features",
+                FeatureUnion(
+                    transformer_list=[
+                        (
+                            "word",
+                            TfidfVectorizer(
+                                lowercase=True,
+                                stop_words=None,
+                                ngram_range=(1, ngram_max),
+                                max_features=max_features,
+                                sublinear_tf=True,
+                                min_df=2,
+                            ),
+                        ),
+                        (
+                            "char",
+                            TfidfVectorizer(
+                                analyzer="char_wb",
+                                ngram_range=(3, 5),
+                                max_features=30000,
+                                sublinear_tf=True,
+                                min_df=2,
+                            ),
+                        ),
+                    ]
                 ),
             ),
             (
                 "clf",
-                LogisticRegression(
+                LinearSVC(
                     C=c_value,
-                    max_iter=1000,
                     class_weight="balanced",
                     random_state=42,
                 ),
@@ -228,15 +244,17 @@ def build_pipeline(max_features: int, ngram_max: int, c_value: float) -> Pipelin
 
 
 def extract_top_terms(pipeline: Pipeline, top_k: int = 10) -> dict[str, list[dict[str, Any]]]:
-    """Extract highest-weight TF-IDF n-grams per class for explainability."""
-    vectorizer: TfidfVectorizer = pipeline.named_steps["tfidf"]
-    clf: LogisticRegression = pipeline.named_steps["clf"]
-    feature_names = vectorizer.get_feature_names_out()
+    """Extract highest-weight word n-grams per class, excluding character features."""
+    feature_union: FeatureUnion = pipeline.named_steps["features"]
+    word_vectorizer: TfidfVectorizer = dict(feature_union.transformer_list)["word"]
+    feature_names = word_vectorizer.get_feature_names_out()
+    clf: LinearSVC = pipeline.named_steps["clf"]
     classes = list(clf.classes_)
+    word_weights = clf.coef_[:, :len(feature_names)]
 
     top_terms: dict[str, list[dict[str, Any]]] = {}
-    if clf.coef_.shape[0] == 1 and len(classes) == 2:
-        weights = clf.coef_[0]
+    if word_weights.shape[0] == 1 and len(classes) == 2:
+        weights = word_weights[0]
         pos_idx = np.argsort(weights)[-top_k:][::-1]
         neg_idx = np.argsort(weights)[:top_k]
         top_terms[str(classes[1])] = [
@@ -249,7 +267,7 @@ def extract_top_terms(pipeline: Pipeline, top_k: int = 10) -> dict[str, list[dic
         ]
     else:
         for class_idx, label in enumerate(classes):
-            weights = clf.coef_[class_idx]
+            weights = word_weights[class_idx]
             idx = np.argsort(weights)[-top_k:][::-1]
             top_terms[str(label)] = [
                 {"term": str(feature_names[i]), "weight": round(float(weights[i]), 4)}
@@ -260,7 +278,7 @@ def extract_top_terms(pipeline: Pipeline, top_k: int = 10) -> dict[str, list[dic
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Train the MindCare TF-IDF + Logistic Regression language-signal model."
+        description="Train the MindCare word/character TF-IDF + LinearSVC language-signal model."
     )
     parser.add_argument(
         "--use-kagglehub",
@@ -302,8 +320,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--max-features",
         type=int,
-        default=20000,
-        help="Maximum TF-IDF vocabulary size (default: 20000).",
+        default=50000,
+        help="Maximum word TF-IDF vocabulary size (default: 50000).",
     )
     parser.add_argument(
         "--ngram-max",
@@ -315,7 +333,7 @@ def parse_args() -> argparse.Namespace:
         "--c-value",
         type=float,
         default=1.0,
-        help="Inverse regularization strength for Logistic Regression (default: 1.0).",
+        help="C parameter for LinearSVC (default: 1.0).",
     )
     parser.add_argument(
         "--output-model",

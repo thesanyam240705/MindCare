@@ -51,7 +51,7 @@ pip install -r requirements.txt
 python app.py
 ```
 
-API runs at `http://127.0.0.1:5000`. Test `http://127.0.0.1:5000/api/health` in a browser. Expected JSON: `{"status":"ok","service":"mindcare-api"}`.
+API runs at `http://127.0.0.1:5001`. Test `http://127.0.0.1:5001/api/health` in a browser. Expected JSON: `{"status":"ok","service":"mindcare-api"}`.
 
 ## 4. Run the frontend
 
@@ -74,8 +74,8 @@ npx expo start
 ```
 
 1. Install **Expo Go** (free) on your iPhone or Android phone and scan the QR code.
-2. Ensure the Flask backend is running (`backend/.venv/bin/python backend/app.py`, listening on `0.0.0.0:5000`).
-3. In the mobile app, open **Support → Flask Backend URL**, enter `http://<YOUR_LAPTOP_LAN_IP>:5000`, and tap **Save & Test Connection**. See `mobile/README.md` for hotspot/tunnel tips and free Android `.apk` builds via EAS Build.
+2. Ensure the Flask backend is running (`backend/.venv/bin/python backend/app.py`, listening on `0.0.0.0:5001`).
+3. In the mobile app, open **Support → Flask Backend URL**, enter `http://<YOUR_LAPTOP_LAN_IP>:5001`, and tap **Save & Test Connection**. See `mobile/README.md` for hotspot/tunnel tips and free Android `.apk` builds via EAS Build.
 
 ## 5. Run tests
 
@@ -97,7 +97,7 @@ The ML module is a research scaffold, not a deployed mental-health detector. It 
 
 ```bash
 pip install -r ml/requirements.txt
-python ml/train_stress_model.py --csv ml/data/dataset.csv --text-column text --label-column label
+python ml/train_stress_model.py --train-csv ml/data/dataset.csv --text-col text --label-col label
 ```
 
 Metrics and `model.joblib` are written to `ml/artifacts/`. Keep the model artifact out of source control unless intentionally versioned. Do not report one random train/test result as proof of clinical validity. Compare a simple baseline, inspect false negatives/positives, document dataset limitations, and test cross-domain performance before making any user-facing claim.

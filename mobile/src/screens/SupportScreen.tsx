@@ -129,14 +129,14 @@ export default function SupportScreen({
         <Text style={styles.cardTitle}>Flask Backend URL</Text>
         <Text style={styles.cardDesc}>
           For testing on a physical phone via Expo Go, enter your laptop’s LAN IP (for example{' '}
-          http://192.168.1.5:5000) or your deployed HTTPS backend URL.
+          http://192.168.1.5:5001) or your deployed HTTPS backend URL.
         </Text>
         <TextInput
           value={apiInput}
           onChangeText={setApiInput}
           autoCapitalize="none"
           autoCorrect={false}
-          placeholder="http://192.168.x.x:5000"
+          placeholder="http://192.168.x.x:5001"
           placeholderTextColor={colors.subtle}
           style={styles.urlInput}
         />

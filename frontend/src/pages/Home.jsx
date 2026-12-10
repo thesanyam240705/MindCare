@@ -40,7 +40,7 @@ function SafetyModal({ onClose }) {
   )
 }
 
-function ResultPanel({ result, onReset }) {
+function ResultPanel({ result }) {
   return (
     <section className="result-panel" aria-live="polite">
       <div className="result-mark"><Check size={24} /></div>
@@ -52,7 +52,7 @@ function ResultPanel({ result, onReset }) {
       ) : <div className="focus-block"><span className="mini-label">A gentle reminder</span><p>Notice what is supporting your wellbeing today, even if it is something small.</p></div>}
       <div className="suggestion-block"><span className="mini-label">A small next step</span>{result.suggestions.map((suggestion, index) => <p key={index} className="suggestion"><span className="suggestion-dot"><Leaf size={14} /></span>{suggestion}</p>)}</div>
       <div className="notice"><ShieldCheck size={17} /><p>{result.notice}</p></div>
-      <button className="button button-primary full-button" onClick={onReset}>Finish check-in <ArrowRight size={17} /></button>
+      <Link className="button button-primary full-button" to="/dashboard" state={{ checkInResult: result }}>Finish check-in <ArrowRight size={17} /></Link>
     </section>
   )
 }
@@ -67,13 +67,6 @@ export default function Home() {
 
   const complete = questions.every((question) => answers[question.key] !== undefined)
   const current = questions[step]
-
-  function reset() {
-    setAnswers({})
-    setStep(0)
-    setResult(null)
-    setError('')
-  }
 
   function choose(value) {
     setAnswers((currentAnswers) => ({ ...currentAnswers, [current.key]: value }))
@@ -149,7 +142,7 @@ export default function Home() {
             </div>
             {error && <p className="error-message" role="alert">{error}</p>}
             <div className="card-footer"><button className="button button-quiet back-button" disabled={step === 0} onClick={() => setStep((value) => Math.max(0, value - 1))}><ChevronLeft size={17} /> Back</button>{step < questions.length - 1 ? <button className="button button-primary" disabled={answers[current.key] === undefined} onClick={() => setStep((value) => value + 1)}>Next question <ArrowRight size={17} /></button> : <button className="button button-primary" disabled={!complete || loading} onClick={handleSubmit}>{loading ? 'Reflecting…' : 'See reflection'} <ArrowRight size={17} /></button>}</div>
-          </div> : <ResultPanel result={result} onReset={reset} />}
+          </div> : <ResultPanel result={result} />}
           <p className="under-card-note"><LockKeyhole size={13} /> Your responses are processed for this check-in and are not written to a database.</p>
         </section>
 

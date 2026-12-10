@@ -42,9 +42,9 @@ export function getDefaultApiBaseUrl(): string {
   }
   // Android emulator maps host loopback to 10.0.2.2; physical phones should set LAN IP in Support -> Server Settings.
   if (Platform.OS === 'android') {
-    return 'http://10.0.2.2:5000';
+    return 'http://10.0.2.2:5001';
   }
-  return 'http://127.0.0.1:5000';
+  return 'http://127.0.0.1:5001';
 }
 
 export async function resolveApiBaseUrl(): Promise<string> {

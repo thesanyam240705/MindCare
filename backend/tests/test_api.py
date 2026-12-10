@@ -2,7 +2,14 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app import app
+from app import app, _build_language_signal
+
+
+def test_normal_model_label_is_not_described_as_no_stress():
+    result = _build_language_signal("normal")
+    assert result["signal"]["key"] == "dataset_normal"
+    assert '"normal" text category' in result["signal"]["title"]
+    assert "not a wellbeing assessment" in result["signal"]["description"]
 
 
 def test_health_endpoint():

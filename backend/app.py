@@ -28,7 +28,7 @@ _cached_model = None
 MAX_TEXT_BYTES = 16 * 1024
 
 STRESS_LABELS = {"stress"}
-LOW_SIGNAL_LABELS = {"normal", "non_stress", "non-stress", "no_stress"}
+LOW_SIGNAL_LABELS = {"non_stress", "non-stress", "no_stress"}
 DISTRESS_LABELS = {
     "anxiety", "depression", "suicidal", "suicide", "suicidal ideation",
     "self_harm", "self-harm",
@@ -48,7 +48,7 @@ CUE_PATTERNS = (
 DISCLAIMER = (
     "This is a language-pattern signal from an academic research model. It is not a "
     "medical diagnosis, psychological assessment, or crisis detector. Model errors "
-    "are possible, and a low-stress or normal result does not rule out distress."
+    "are possible, and a non-stress result does not rule out distress."
 )
 
 
@@ -101,6 +101,20 @@ def _build_language_signal(raw_label):
         suggestions = [
             {"title": "Try a breathing exercise", "description": "Take a comfortable pause with a short breathing activity.", "route": "/toolkit"},
             {"title": "Write in your Mood Journal", "description": "Reflect on what has been taking up your energy recently.", "route": "/journal"},
+        ]
+    elif label == "normal":
+        signal = {
+            "key": "dataset_normal",
+            "title": 'Matched the dataset\'s "normal" text category',
+            "description": (
+                "The model assigned this reflection to the \"normal\" category in its research dataset. "
+                "That is a text label, not a wellbeing assessment. Model errors are possible, and this result "
+                "does not rule out distress."
+            ),
+        }
+        suggestions = [
+            {"title": "Continue your personal reflection", "description": "Use the Mood Journal to note anything you would like to remember.", "route": "/journal"},
+            {"title": "Explore the Calm Toolkit", "description": "Choose a breathing or grounding activity at your own pace.", "route": "/toolkit"},
         ]
     elif label in LOW_SIGNAL_LABELS:
         signal = {
@@ -242,5 +256,5 @@ def payload_too_large(_error):
 
 if __name__ == "__main__":
     host = os.environ.get("MINDCARE_HOST", "0.0.0.0")
-    port = int(os.environ.get("MINDCARE_PORT", "5000"))
+    port = int(os.environ.get("MINDCARE_PORT", "5001"))
     app.run(host=host, port=port, debug=True)
