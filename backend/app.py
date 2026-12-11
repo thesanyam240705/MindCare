@@ -1,4 +1,5 @@
 """MindCare local API. No database persistence; request bodies are never logged here."""
+import json
 import os
 import random
 import re
@@ -7,6 +8,13 @@ from pathlib import Path
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 from care_finder import build_care_guidance, search_nearby_care
+from explainability import (
+    THEME_BY_KEY,
+    build_personalized_suggestions,
+    explain_linear_model,
+    extract_student_stressor_themes,
+)
+from research_metrics import load_research_metrics
 from screening import score_check_in
 
 app = Flask(__name__)
@@ -19,12 +27,14 @@ default_origins = [
     "http://localhost:8081",
     "http://127.0.0.1:8081",
     "http://localhost:19006",
+    re.compile(r"^https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$"),
 ]
 cors_env = os.environ.get("MINDCARE_CORS_ORIGINS", "").strip()
 allowed_origins = [o.strip() for o in cors_env.split(",") if o.strip()] if cors_env else default_origins
 CORS(app, resources={r"/api/*": {"origins": allowed_origins}})
 
 MODEL_PATH = Path(__file__).resolve().parents[1] / "ml" / "artifacts" / "model.joblib"
+METRICS_PATH = Path(__file__).resolve().parents[1] / "ml" / "artifacts" / "metrics.json"
 _cached_model = None
 MAX_TEXT_BYTES = 16 * 1024
 
@@ -318,7 +328,7 @@ SIGNAL_PROFILES = {
         ),
         "model_note": (
             "Powered by an offline TF-IDF + LinearSVC classifier trained on public Reddit stress/non-stress "
-            "posts (73.6% held-out accuracy). It compares word patterns, not your full life context."
+            "posts (Dreaddit corpus). It compares word and character patterns, not your full life context."
         ),
     },
     "dataset_normal": {
@@ -403,7 +413,7 @@ def _build_language_signal(raw_label, reflection=""):
 
 @app.after_request
 def prevent_language_signal_response_caching(response):
-    if request.path in ("/api/language-signal", "/api/nearby-care"):
+    if request.path in ("/api/language-signal", "/api/nearby-care", "/api/stressor-suggestions"):
         response.headers["Cache-Control"] = "no-store, private"
         response.headers["Pragma"] = "no-cache"
     return response
@@ -415,6 +425,7 @@ def health():
         "status": "ok",
         "service": "mindcare-api",
         "model_ready": MODEL_PATH.exists(),
+        "metrics_ready": METRICS_PATH.exists(),
     })
 
 
@@ -477,6 +488,8 @@ def language_signal():
     try:
         prediction = str(model.predict([reflection])[0])
         result = _build_language_signal(prediction, reflection)
+        model_explanation = explain_linear_model(model, reflection)
+        stressor_themes = extract_student_stressor_themes(reflection)
     except Exception:
         # Avoid returning the raw class or logging any submitted reflection text.
         return jsonify({"error": "The language analysis could not be completed."}), 500
@@ -485,8 +498,79 @@ def language_signal():
         "model_ready": True,
         "reflection": reflection,
         "language_cues": _extract_language_cues(reflection),
+        "model_explanation": model_explanation,
+        "stressor_themes": stressor_themes,
+        "analysis_separation": {
+            "ml_source": "Trained TF-IDF + LinearSVC classifier (dataset label & coefficient attributions)",
+            "rule_source": "Deterministic regex keyword/phrase matcher for student stressor themes",
+        },
     })
     return jsonify(result), 200
+
+
+@app.post("/api/stressor-suggestions")
+def stressor_suggestions():
+    """Return non-clinical wellness suggestions tailored to user-confirmed stressor themes."""
+    if not request.is_json:
+        return jsonify({"error": "Content-Type must be application/json"}), 415
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"error": "Request body must be a JSON object"}), 400
+
+    confirmed = payload.get("confirmed_themes")
+    if not isinstance(confirmed, list) or not all(isinstance(item, str) for item in confirmed):
+        return jsonify({"error": "confirmed_themes must be a list of theme keys"}), 400
+
+    valid_keys = []
+    seen = set()
+    for key in confirmed:
+        if key in THEME_BY_KEY and key not in seen:
+            seen.add(key)
+            valid_keys.append(key)
+
+    signal_key = payload.get("signal_key")
+    if signal_key is not None and not isinstance(signal_key, str):
+        signal_key = None
+
+    care_concerns = []
+    for key in valid_keys:
+        concern = THEME_BY_KEY[key]["care_concern_key"]
+        if concern not in care_concerns:
+            care_concerns.append(concern)
+
+    return jsonify({
+        "confirmed_themes": valid_keys,
+        "care_concerns": care_concerns,
+        "suggestions": build_personalized_suggestions(valid_keys, signal_key=signal_key),
+        "source": "rule_based_user_confirmed",
+        "notice": (
+            "Suggestions correspond to the themes you confirmed. They are self-reflection steps "
+            "and do not imply causation or clinical diagnosis."
+        ),
+    }), 200
+
+
+@app.get("/api/research-metrics")
+def research_metrics():
+    """Expose saved ML evaluation metrics and live pipeline metadata for Research Lab."""
+    model = _load_research_model()
+    try:
+        payload = load_research_metrics(METRICS_PATH, model=model)
+    except FileNotFoundError:
+        return jsonify({
+            "code": "metrics_not_ready",
+            "error": "Saved evaluation metrics (ml/artifacts/metrics.json) were not found.",
+            "metrics_ready": False,
+            "model_ready": model is not None,
+        }), 503
+    except (ValueError, json.JSONDecodeError):
+        return jsonify({
+            "code": "metrics_invalid",
+            "error": "Saved evaluation metrics could not be parsed.",
+            "metrics_ready": False,
+            "model_ready": model is not None,
+        }), 500
+    return jsonify(payload), 200
 
 
 @app.post("/api/care-guidance")
