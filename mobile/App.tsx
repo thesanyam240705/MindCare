@@ -33,6 +33,7 @@ const TABS: Array<{
 function MindCareShell() {
   const [activeTab, setActiveTab] = useState<TabName>('CheckIn');
   const [showSupportPage, setShowSupportPage] = useState(false);
+  const [careConcerns, setCareConcerns] = useState<string[]>([]);
   const [showSafetyModal, setShowSafetyModal] = useState(false);
   const [apiConnected, setApiConnected] = useState<boolean | null>(null);
   const [refreshToken, setRefreshToken] = useState(0);
@@ -56,13 +57,21 @@ function MindCareShell() {
           <SupportScreen
             onClose={() => setShowSupportPage(false)}
             onApiStatusChange={setApiConnected}
+            initialConcerns={careConcerns}
           />
         ) : activeTab === 'CheckIn' ? (
           <HomeScreen onOpenSafety={() => setShowSafetyModal(true)} />
         ) : activeTab === 'Dashboard' ? (
           <DashboardScreen onNavigate={setActiveTab} refreshToken={refreshToken} />
         ) : activeTab === 'Journal' ? (
-          <JournalScreen onEntriesChanged={() => setRefreshToken((n) => n + 1)} />
+          <JournalScreen
+            onEntriesChanged={() => setRefreshToken((n) => n + 1)}
+            onOpenCareFinder={(concerns) => {
+              setCareConcerns(concerns);
+              setShowSupportPage(true);
+            }}
+            onNavigateTab={(tab) => setActiveTab(tab)}
+          />
         ) : activeTab === 'Planner' ? (
           <PlannerScreen />
         ) : (

@@ -6,9 +6,9 @@ export interface JournalEntry {
   note: string;
   date: string;
   indicator?: {
-    top_indicator: string;
-    confidence: number | null;
-    safety_flag?: boolean;
+    signal_key: string;
+    signal_title: string;
+    themes?: string[];
   };
 }
 

@@ -24,8 +24,12 @@ const MOODS: JournalEntry['mood'][] = ['Very low', 'Low', 'Okay', 'Good', 'Great
 
 export default function JournalScreen({
   onEntriesChanged,
+  onOpenCareFinder,
+  onNavigateTab,
 }: {
   onEntriesChanged: () => void;
+  onOpenCareFinder: (concerns: string[]) => void;
+  onNavigateTab: (tab: 'Planner' | 'Toolkit') => void;
 }) {
   const [mood, setMood] = useState<JournalEntry['mood']>('Okay');
   const [note, setNote] = useState('');
@@ -50,13 +54,13 @@ export default function JournalScreen({
     if (analyzeWithMl) {
       setAnalyzing(true);
       try {
-        const res = await analyzeLanguageSignal(trimmed);
+        const res = await analyzeLanguageSignal(trimmed, true);
         setSignalResult(res);
-        if (res.model_ready && res.top_indicator) {
+        if (res.model_ready && res.signal) {
           indicator = {
-            top_indicator: res.top_indicator,
-            confidence: res.confidence ?? null,
-            safety_flag: res.safety_flag,
+            signal_key: res.signal.key,
+            signal_title: res.signal.title,
+            themes: (res.themes || []).map((item) => item.key),
           };
         }
       } catch (err) {
@@ -80,6 +84,19 @@ export default function JournalScreen({
     setNote('');
     onEntriesChanged();
   }
+
+  function handleSuggestionPress(route: string, themeKeys: string[]) {
+    if (route === '/support') {
+      onOpenCareFinder(themeKeys);
+    } else if (route === '/planner') {
+      onNavigateTab('Planner');
+    } else if (route === '/toolkit') {
+      onNavigateTab('Toolkit');
+    }
+  }
+
+  const detectedThemeKeys = (signalResult?.themes || []).map((item) => item.key);
+  const isFollowUp = signalResult?.signal?.key === 'supportive_follow_up';
 
   return (
     <ScrollView
@@ -122,12 +139,13 @@ export default function JournalScreen({
           style={styles.textarea}
         />
 
-        {/* Opt-in Multi-Class NLP Research Panel */}
+        {/* Opt-in Language Check-in Consent Toggle */}
         <View style={styles.mlOptInBox}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.mlOptInTitle}>Research NLP language indicator (opt-in)</Text>
+            <Text style={styles.mlOptInTitle}>Opt-in language reflection signal</Text>
             <Text style={styles.mlOptInSub}>
-              Sends this entry to your local Flask `/api/language-signal` model when trained.
+              Consent to send this reflection in memory to your Flask `/api/language-signal` model for
+              non-diagnostic themes, tailored suggestions, and care options.
             </Text>
           </View>
           <Switch
@@ -163,7 +181,7 @@ export default function JournalScreen({
         </Text>
       </View>
 
-      {/* NLP Signal Response Card */}
+      {/* Error Card */}
       {mlError ? (
         <View style={[sharedStyles.card, styles.warnCard]}>
           <Text style={styles.warnTitle}>Could not reach NLP server</Text>
@@ -173,79 +191,153 @@ export default function JournalScreen({
         </View>
       ) : null}
 
+      {/* Rich Language Signal Response */}
       {signalResult ? (
-        <View
-          style={[
-            sharedStyles.card,
-            styles.signalCard,
-            signalResult.safety_flag && styles.safetySignalCard,
-          ]}
-        >
-          <Text style={sharedStyles.eyebrow}>
-            {signalResult.model_ready ? 'NLP Research Indicator' : 'Model Status'}
-          </Text>
-          {signalResult.model_ready ? (
-            <>
-              <Text style={styles.signalHeadline}>
-                Top pattern: {signalResult.top_indicator}
-                {signalResult.confidence !== null && signalResult.confidence !== undefined
-                  ? ` (${Math.round(signalResult.confidence * 100)}%)`
-                  : ''}
-              </Text>
-              {signalResult.probabilities && (
-                <View style={{ marginTop: 10, gap: 6 }}>
-                  {Object.entries(signalResult.probabilities)
-                    .sort((a, b) => b[1] - a[1])
-                    .slice(0, 4)
-                    .map(([label, prob]) => (
-                      <View key={label} style={styles.probRow}>
-                        <Text style={styles.probLabel}>{label}</Text>
-                        <View style={styles.probTrack}>
-                          <View
-                            style={[
-                              styles.probFill,
-                              { width: `${Math.max(4, Math.round(prob * 100))}%` },
-                            ]}
-                          />
-                        </View>
-                        <Text style={styles.probPct}>{Math.round(prob * 100)}%</Text>
-                      </View>
-                    ))}
-                </View>
-              )}
-              {signalResult.safety_flag && (
-                <View style={styles.crisisAlert}>
-                  <Text style={styles.crisisTitle}>Urgent support is available</Text>
-                  <Text style={styles.crisisText}>
-                    If you are feeling overwhelmed or unsafe, please reach out right now.
-                  </Text>
-                  <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
-                    <TouchableOpacity
-                      style={styles.crisisBtn}
-                      onPress={() => Linking.openURL('tel:112')}
-                    >
-                      <Text style={styles.crisisBtnText}>Call 112</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.crisisBtn}
-                      onPress={() => Linking.openURL('tel:14416')}
-                    >
-                      <Text style={styles.crisisBtnText}>Tele-MANAS 14416</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              )}
-            </>
-          ) : (
-            <Text style={styles.warnCopy}>
-              {signalResult.message ||
-                'Your entry was saved locally. The multi-class NLP model is not trained yet.'}
+        <View style={{ gap: 14, marginTop: 14 }}>
+          <View
+            style={[
+              sharedStyles.card,
+              styles.signalCard,
+              isFollowUp && styles.safetySignalCard,
+            ]}
+          >
+            <Text style={sharedStyles.eyebrow}>
+              {signalResult.model_ready ? 'Language Reflection Signal' : 'Model Status'}
             </Text>
-          )}
-          <View style={sharedStyles.noticeBox}>
-            <Ionicons name="shield-checkmark-outline" size={14} color={colors.muted} />
-            <Text style={sharedStyles.noticeText}>{signalResult.notice}</Text>
+
+            {signalResult.model_ready && signalResult.signal ? (
+              <>
+                <Text style={styles.signalHeadline}>{signalResult.signal.title}</Text>
+                <Text style={styles.signalDescription}>{signalResult.signal.description}</Text>
+                {signalResult.signal.model_note ? (
+                  <Text style={styles.modelNote}>{signalResult.signal.model_note}</Text>
+                ) : null}
+
+                {signalResult.themes && signalResult.themes.length > 0 ? (
+                  <View style={styles.sectionBlock}>
+                    <Text style={styles.subHeading}>Key themes noticed in your words</Text>
+                    <View style={{ gap: 8 }}>
+                      {signalResult.themes.map((theme) => (
+                        <View key={theme.key} style={styles.themeCard}>
+                          <Text style={styles.themeTitle}>{theme.title}</Text>
+                          <Text style={styles.themeSummary}>{theme.summary}</Text>
+                          <View style={styles.phraseRow}>
+                            {theme.matched_phrases.map((phrase) => (
+                              <View key={phrase} style={styles.phrasePill}>
+                                <Text style={styles.phraseText}>“{phrase}”</Text>
+                              </View>
+                            ))}
+                          </View>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                ) : null}
+
+                {isFollowUp ? (
+                  <View style={styles.crisisAlert}>
+                    <Text style={styles.crisisTitle}>Human support is available</Text>
+                    <Text style={styles.crisisText}>
+                      If you are feeling overwhelmed or unsafe, reach out to someone you trust or call now.
+                    </Text>
+                    <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
+                      <TouchableOpacity
+                        style={styles.crisisBtn}
+                        onPress={() => Linking.openURL('tel:112')}
+                      >
+                        <Text style={styles.crisisBtnText}>Call 112</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.crisisBtn}
+                        onPress={() => Linking.openURL('tel:14416')}
+                      >
+                        <Text style={styles.crisisBtnText}>Tele-MANAS 14416</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ) : null}
+              </>
+            ) : (
+              <Text style={styles.warnCopy}>
+                {signalResult.error ||
+                  'Your entry was saved locally. The research NLP model is not trained yet.'}
+              </Text>
+            )}
+
+            {signalResult.disclaimer ? (
+              <View style={sharedStyles.noticeBox}>
+                <Ionicons name="shield-checkmark-outline" size={14} color={colors.muted} />
+                <Text style={sharedStyles.noticeText}>{signalResult.disclaimer}</Text>
+              </View>
+            ) : null}
           </View>
+
+          {signalResult.model_ready && signalResult.suggestions && signalResult.suggestions.length > 0 ? (
+            <View style={sharedStyles.card}>
+              <Text style={sharedStyles.eyebrow}>Tailored next steps</Text>
+              <Text style={styles.blockTitle}>Practical ways to support yourself</Text>
+              <View style={{ gap: 10, marginTop: 10 }}>
+                {signalResult.suggestions.map((sug) => (
+                  <TouchableOpacity
+                    key={`${sug.title}-${sug.route}`}
+                    style={styles.sugCard}
+                    onPress={() => handleSuggestionPress(sug.route, detectedThemeKeys)}
+                    activeOpacity={0.8}
+                  >
+                    <View style={{ flex: 1 }}>
+                      {sug.category ? (
+                        <Text style={styles.sugCategory}>{sug.category}</Text>
+                      ) : null}
+                      <Text style={styles.sugTitle}>{sug.title}</Text>
+                      <Text style={styles.sugDesc}>{sug.description}</Text>
+                    </View>
+                    <Ionicons name="arrow-forward" size={17} color={colors.green} />
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          ) : null}
+
+          {signalResult.model_ready && signalResult.educational_context ? (
+            <View style={sharedStyles.card}>
+              <View style={styles.eduHeader}>
+                <Text style={styles.eduBadge}>Educational info · Not a diagnosis</Text>
+              </View>
+              <Text style={styles.blockTitle}>Understanding related experiences</Text>
+              <Text style={styles.eduIntro}>{signalResult.educational_context.intro}</Text>
+
+              <View style={{ gap: 9, marginTop: 12 }}>
+                {signalResult.educational_context.associated_conditions.map((cond) => (
+                  <View key={cond.name} style={styles.condCard}>
+                    <Text style={styles.condName}>{cond.name}</Text>
+                    <Text style={styles.condOverlap}>
+                      <Text style={{ fontWeight: '700', color: colors.ink }}>Shared experiences: </Text>
+                      {cond.overlap}
+                    </Text>
+                    <Text style={styles.condNote}>{cond.note}</Text>
+                  </View>
+                ))}
+              </View>
+
+              {signalResult.educational_context.when_to_seek_help?.length > 0 ? (
+                <View style={styles.seekBox}>
+                  <Text style={styles.seekTitle}>When to speak with a professional</Text>
+                  {signalResult.educational_context.when_to_seek_help.map((point) => (
+                    <Text key={point} style={styles.seekPoint}>• {point}</Text>
+                  ))}
+                </View>
+              ) : null}
+
+              <TouchableOpacity
+                style={[sharedStyles.primaryButton, { marginTop: 14 }]}
+                onPress={() => onOpenCareFinder(detectedThemeKeys)}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="medkit-outline" size={16} color="#fff" />
+                <Text style={sharedStyles.primaryButtonText}>Find nearby psychiatrists & specialists</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
         </View>
       ) : null}
 
@@ -275,11 +367,9 @@ export default function JournalScreen({
                 <Text style={styles.entryDate}>{entry.date}</Text>
               </View>
               <Text style={styles.entryNote}>{entry.note}</Text>
-              {entry.indicator?.top_indicator ? (
+              {entry.indicator?.signal_title ? (
                 <View style={styles.entryBadge}>
-                  <Text style={styles.entryBadgeText}>
-                    Indicator: {entry.indicator.top_indicator}
-                  </Text>
+                  <Text style={styles.entryBadgeText}>{entry.indicator.signal_title}</Text>
                 </View>
               ) : null}
             </View>
@@ -380,7 +470,6 @@ const styles = StyleSheet.create({
     color: colors.mutedText,
   },
   signalCard: {
-    marginTop: 14,
     backgroundColor: colors.surfaceMuted,
   },
   safetySignalCard: {
@@ -392,35 +481,163 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.heading,
   },
-  probRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  signalDescription: {
+    fontSize: 13,
+    lineHeight: 20,
+    color: colors.ink,
+    marginTop: 6,
   },
-  probLabel: {
-    width: 96,
+  modelNote: {
     fontSize: 11,
-    fontWeight: '600',
+    lineHeight: 16,
+    color: colors.mutedText,
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSoft,
+  },
+  sectionBlock: {
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSoft,
+  },
+  subHeading: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.ink,
+    marginBottom: 8,
+  },
+  themeCard: {
+    backgroundColor: colors.paper,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    padding: 12,
+  },
+  themeTitle: {
+    fontSize: 13,
+    fontWeight: '700',
     color: colors.ink,
   },
-  probTrack: {
-    flex: 1,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: colors.progressTrack,
-    overflow: 'hidden',
+  themeSummary: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.mutedText,
+    marginTop: 3,
   },
-  probFill: {
-    height: '100%',
-    backgroundColor: colors.green,
-    borderRadius: 4,
+  phraseRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 8,
   },
-  probPct: {
-    width: 36,
-    textAlign: 'right',
+  phrasePill: {
+    backgroundColor: colors.paleGreen,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  phraseText: {
     fontSize: 11,
+    fontWeight: '600',
+    color: colors.green,
+  },
+  blockTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: colors.heading,
+  },
+  sugCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceMuted,
+  },
+  sugCategory: {
+    fontSize: 10,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    color: colors.green,
+    marginBottom: 2,
+  },
+  sugTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.ink,
+  },
+  sugDesc: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.mutedText,
+    marginTop: 2,
+  },
+  eduHeader: {
+    flexDirection: 'row',
+    marginBottom: 8,
+  },
+  eduBadge: {
+    fontSize: 10,
     fontWeight: '700',
     color: colors.green,
+    backgroundColor: colors.paleGreen,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  eduIntro: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.mutedText,
+    marginTop: 4,
+  },
+  condCard: {
+    backgroundColor: colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    padding: 12,
+  },
+  condName: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.ink,
+    marginBottom: 4,
+  },
+  condOverlap: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.mutedText,
+  },
+  condNote: {
+    fontSize: 11,
+    lineHeight: 16,
+    color: colors.subtle,
+    marginTop: 4,
+  },
+  seekBox: {
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: colors.selectedBg,
+    borderWidth: 1,
+    borderColor: '#d9e7d9',
+    gap: 4,
+  },
+  seekTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.ink,
+    marginBottom: 2,
+  },
+  seekPoint: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.ink,
   },
   crisisAlert: {
     marginTop: 12,

@@ -28,7 +28,13 @@ def test_language_signal_returns_non_diagnostic_stress_result(monkeypatch):
     monkeypatch.setattr(app_module, "_load_research_model", lambda: FakeModel("stress"))
     response = client().post(
         "/api/language-signal",
-        json={"text": "I have been feeling overwhelmed", "consent": True},
+        json={
+            "text": (
+                "Lately I have felt overwhelmed by my workload and found it difficult to concentrate. "
+                "I have been sleeping less than usual, so I'm trying to manage my stress and focus on my studies."
+            ),
+            "consent": True,
+        },
     )
     payload = response.get_json()
     assert response.status_code == 200
@@ -36,6 +42,14 @@ def test_language_signal_returns_non_diagnostic_stress_result(monkeypatch):
     assert "diagnosis" in payload["disclaimer"]
     assert "overwhelmed" in payload["language_cues"]
     assert response.headers["Cache-Control"] == "no-store, private"
+
+    theme_keys = {theme["key"] for theme in payload["themes"]}
+    assert {"overwhelm", "focus_workload", "sleep_rest"} <= theme_keys
+    assert len(payload["suggestions"]) >= 4
+    assert any(item["route"] == "/planner" for item in payload["suggestions"])
+    assert "not a diagnosis" in payload["educational_context"]["heading"].lower()
+    assert len(payload["educational_context"]["associated_conditions"]) >= 3
+    assert payload["educational_context"]["when_to_seek_help"]
 
 
 def test_sensitive_training_label_is_not_returned_as_diagnosis(monkeypatch):
@@ -48,6 +62,7 @@ def test_sensitive_training_label_is_not_returned_as_diagnosis(monkeypatch):
     assert response.status_code == 200
     assert payload["signal"]["key"] == "supportive_follow_up"
     assert "suicidal" not in str(payload["signal"]).lower()
+    assert "suicidal" not in str(payload["educational_context"]).lower()
     assert "confidence" not in payload
     assert "probabilities" not in payload
 

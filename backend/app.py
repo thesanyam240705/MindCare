@@ -6,6 +6,7 @@ from pathlib import Path
 
 from flask import Flask, jsonify, request
 from flask_cors import CORS
+from care_finder import build_care_guidance, search_nearby_care
 from screening import score_check_in
 
 app = Flask(__name__)
@@ -38,12 +39,75 @@ CUE_PATTERNS = (
     re.compile(r"\boverwhelm(?:ed|ing)?\b", re.IGNORECASE),
     re.compile(r"\b(?:stress|stressed|stressful)\b", re.IGNORECASE),
     re.compile(r"\b(?:difficult|hard|trouble|struggling)\s+(?:to\s+)?(?:focus|concentrate)\b", re.IGNORECASE),
-    re.compile(r"\b(?:focus|focusing|concentrate|concentrating)\b", re.IGNORECASE),
-    re.compile(r"\b(?:anxious|anxiety|worried|worry)\b", re.IGNORECASE),
-    re.compile(r"\b(?:sad|low|hopeless|empty)\b", re.IGNORECASE),
-    re.compile(r"\b(?:tired|exhausted|fatigue|sleep)\b", re.IGNORECASE),
-    re.compile(r"\b(?:lonely|alone|disconnected)\b", re.IGNORECASE),
+    re.compile(r"\b(?:focus|focusing|concentrate|concentrating|concentration)\b", re.IGNORECASE),
+    re.compile(r"\b(?:workload|workloads|studying|studies|exams?|deadlines?|assignments?|burnout|burned out)\b", re.IGNORECASE),
+    re.compile(r"\b(?:sleeping\s+less(?:\s+than\s+usual)?|trouble\s+sleeping|sleep|sleeping|sleepless|insomnia)\b", re.IGNORECASE),
+    re.compile(r"\b(?:anxious|anxiety|worried|worry|panic)\b", re.IGNORECASE),
+    re.compile(r"\b(?:sad|low|hopeless|empty|down)\b", re.IGNORECASE),
+    re.compile(r"\b(?:tired|exhausted|fatigue|drained)\b", re.IGNORECASE),
+    re.compile(r"\b(?:lonely|alone|disconnected|isolated)\b", re.IGNORECASE),
 )
+
+THEME_DEFINITIONS = (
+    {
+        "key": "overwhelm",
+        "title": "Stress & feeling overwhelmed",
+        "summary": "Your reflection mentions pressure or feeling overloaded, which often makes everyday tasks feel heavier.",
+        "pattern": re.compile(r"\b(?:overwhelm(?:ed|ing)?|stress(?:ed|ful)?|burnout|burned out|anxious|anxiety|worried|worry|panic)\b", re.IGNORECASE),
+    },
+    {
+        "key": "focus_workload",
+        "title": "Workload & concentration",
+        "summary": "You noted demands like workload or studies alongside trouble focusing—mental fatigue commonly reduces attention span.",
+        "pattern": re.compile(r"\b(?:difficult|hard|trouble|struggling)\s+(?:to\s+)?(?:focus|concentrate)\b|\b(?:focus(?:ing)?|concentrat(?:e|ing|ion)|workload|workloads|studying|studies|exams?|deadlines?|assignments?)\b", re.IGNORECASE),
+    },
+    {
+        "key": "sleep_rest",
+        "title": "Sleep & recovery",
+        "summary": "You mentioned changes in sleep or exhaustion. Reduced sleep directly affects mood regulation, memory, and focus.",
+        "pattern": re.compile(r"\b(?:sleeping\s+less(?:\s+than\s+usual)?|trouble\s+sleeping|sleep(?:ing)?|sleepless|insomnia|tired|exhausted|fatigue|drained)\b", re.IGNORECASE),
+    },
+    {
+        "key": "mood_energy",
+        "title": "Low mood & emotional weight",
+        "summary": "Your words touch on feeling low or emotionally drained, which can make even small routines take extra effort.",
+        "pattern": re.compile(r"\b(?:sad|low|hopeless|empty|down)\b", re.IGNORECASE),
+    },
+    {
+        "key": "connection",
+        "title": "Connection & support",
+        "summary": "You mentioned feeling disconnected or alone. Reaching out to one trusted person can ease that weight.",
+        "pattern": re.compile(r"\b(?:lonely|alone|disconnected|isolated)\b", re.IGNORECASE),
+    },
+)
+
+EDUCATIONAL_CONDITIONS = {
+    "burnout": {
+        "name": "Chronic Stress & Burnout",
+        "overlap": "Ongoing workload or academic pressure, feeling mentally exhausted, and struggling to concentrate.",
+        "note": "Common when demands stay high for too long without enough recovery time.",
+    },
+    "anxiety": {
+        "name": "Anxiety-Related Conditions (e.g., Generalized Anxiety)",
+        "overlap": "Persistent worry, feeling on edge or overwhelmed, trouble focusing, and difficulty winding down to sleep.",
+        "note": "Anxiety often shows up physically through restlessness, tension, and disrupted sleep.",
+    },
+    "adjustment": {
+        "name": "Adjustment Difficulties",
+        "overlap": "Heightened stress, poor sleep, or feeling overwhelmed in response to a major workload shift, exam period, or life transition.",
+        "note": "Usually tied to an identifiable stressor and improves with support and coping strategies.",
+    },
+    "sleep": {
+        "name": "Sleep Deprivation or Insomnia",
+        "overlap": "Sleeping less than usual, non-restorative rest, daytime brain fog, irritability, and low focus.",
+        "note": "Poor sleep can both trigger and amplify daytime stress and concentration difficulties.",
+    },
+    "mood": {
+        "name": "Depressive Episodes / Persistent Low Mood",
+        "overlap": "Ongoing fatigue, changes in sleep patterns, difficulty concentrating, and feeling low or disconnected.",
+        "note": "Clinicians typically look at whether these patterns last two weeks or more across daily life.",
+    },
+}
 
 DISCLAIMER = (
     "This is a language-pattern signal from an academic research model. It is not a "
@@ -73,97 +137,273 @@ def _extract_language_cues(reflection):
     matches = []
     used_spans = []
     for pattern in CUE_PATTERNS:
-        match = pattern.search(reflection)
-        if match:
+        for match in pattern.finditer(reflection):
             start, end = match.span()
             overlaps = any(start < old_end and end > old_start for old_start, old_end in used_spans)
             if not overlaps:
                 used_spans.append((start, end))
                 matches.append(match.group(0).strip())
-        if len(matches) >= 5:
-            break
+            if len(matches) >= 8:
+                return matches
     return matches
 
 
-def _build_language_signal(raw_label):
-    """Convert training labels into broad user-facing language, not diagnoses."""
+def _extract_themes(reflection):
+    """Group matched reflection phrases into supportive plain-language themes."""
+    if not reflection:
+        return []
+    themes = []
+    for item in THEME_DEFINITIONS:
+        seen = []
+        seen_lower = set()
+        for match in item["pattern"].finditer(reflection):
+            phrase = match.group(0).strip()
+            lowered = phrase.lower()
+            if lowered not in seen_lower:
+                seen_lower.add(lowered)
+                seen.append(phrase)
+        if seen:
+            themes.append({
+                "key": item["key"],
+                "title": item["title"],
+                "summary": item["summary"],
+                "matched_phrases": seen[:4],
+            })
+    return themes
+
+
+def _build_suggestions(signal_key, theme_keys):
+    """Return practical, theme-aware suggestions paired with MindCare routes."""
+    suggestions = []
+
+    if "overwhelm" in theme_keys or signal_key in ("stress_related", "supportive_follow_up"):
+        suggestions.append({
+            "category": "Right now (2 mins)",
+            "title": "Slow your nervous system with paced breathing",
+            "description": (
+                "Try 4-4-4-4 paced breathing or longer exhales (in for 4 seconds, out for 6) "
+                "to settle physical tension before tackling anything else."
+            ),
+            "route": "/toolkit",
+        })
+
+    if "focus_workload" in theme_keys:
+        suggestions.append({
+            "category": "Workload & focus",
+            "title": "Shrink the task list to one 20-minute block",
+            "description": (
+                "When workload feels heavy, pick just one small study or work deliverable, silence "
+                "non-essential notifications for 20 minutes, and give yourself a 5-minute break."
+            ),
+            "route": "/planner",
+        })
+
+    if "sleep_rest" in theme_keys:
+        suggestions.append({
+            "category": "Sleep & recovery",
+            "title": "Protect a 30-minute screen-free wind-down",
+            "description": (
+                "Sleeping less than usual compounds focus and stress. Aim for a consistent bedtime, "
+                "dim screens 30 minutes before bed, and jot down tomorrow's tasks so your mind can rest."
+            ),
+            "route": "/planner",
+        })
+
+    if "mood_energy" in theme_keys:
+        suggestions.append({
+            "category": "Gentle pacing",
+            "title": "Lower the bar to one manageable step today",
+            "description": (
+                "On low-energy days, prioritize basic nourishment—water, a light meal, or stepping "
+                "outside for 5 minutes—without judging yourself for doing less."
+            ),
+            "route": "/planner",
+        })
+
+    if "connection" in theme_keys or signal_key == "supportive_follow_up":
+        suggestions.append({
+            "category": "Human support",
+            "title": "Check in with someone you trust or a counselor",
+            "description": (
+                "Sharing even a brief message with a friend, family member, mentor, or campus "
+                "counseling service can reduce the feeling of carrying everything alone."
+            ),
+            "route": "/support",
+        })
+
+    # Always include grounding/journaling/support fallbacks so every reflection gets 4-5 rich steps.
+    fallback_pool = [
+        {
+            "category": "Grounding",
+            "title": "Use the 5-4-3-2-1 sensory reset",
+            "description": "Notice five things you see and four you feel to pull attention out of racing thoughts.",
+            "route": "/toolkit",
+        },
+        {
+            "category": "Self-reflection",
+            "title": "Track patterns in your Mood Journal",
+            "description": "Log how sleep, workload, and mood interact over a few days so you can spot what helps.",
+            "route": "/journal",
+        },
+        {
+            "category": "Support options",
+            "title": "Explore professional & campus support",
+            "description": "View trusted helplines (Tele-MANAS 14416) and guidance on talking with a professional.",
+            "route": "/support",
+        },
+    ]
+
+    existing_titles = {item["title"] for item in suggestions}
+    for fallback in fallback_pool:
+        if len(suggestions) >= 5:
+            break
+        if fallback["title"] not in existing_titles:
+            suggestions.append(fallback)
+            existing_titles.add(fallback["title"])
+
+    return suggestions[:5]
+
+
+def _build_educational_context(signal_key, theme_keys):
+    """Return strictly non-diagnostic educational context on overlapping conditions."""
+    ordered_keys = []
+    if "focus_workload" in theme_keys or "overwhelm" in theme_keys or signal_key in ("stress_related", "supportive_follow_up"):
+        ordered_keys.extend(["burnout", "anxiety", "adjustment"])
+    if "sleep_rest" in theme_keys:
+        ordered_keys.append("sleep")
+    if "mood_energy" in theme_keys or signal_key == "supportive_follow_up":
+        ordered_keys.append("mood")
+
+    for fallback_key in ("burnout", "anxiety", "sleep", "mood"):
+        if fallback_key not in ordered_keys:
+            ordered_keys.append(fallback_key)
+
+    selected_conditions = [EDUCATIONAL_CONDITIONS[key] for key in ordered_keys[:4]]
+
+    if signal_key in ("stress_related", "supportive_follow_up"):
+        intro = (
+            "Experiences like feeling overwhelmed, sleeping less, and struggling to concentrate are "
+            "very common during demanding study or work periods and do not automatically mean you have "
+            "a mental illness. However, if these patterns persist, clinicians sometimes evaluate for "
+            "conditions that share similar symptoms:"
+        )
+    else:
+        intro = (
+            "MindCare's text model only looks at surface word patterns and cannot tell whether someone "
+            "is experiencing a mental-health condition. For general awareness, ongoing changes in sleep, "
+            "focus, worry, or mood can overlap with several treatable conditions:"
+        )
+
+    return {
+        "heading": "Understanding related experiences (Educational info — not a diagnosis)",
+        "intro": intro,
+        "associated_conditions": selected_conditions,
+        "when_to_seek_help": [
+            "These feelings last for more than two weeks without easing up.",
+            "Sleep disruption or poor concentration starts interfering with classes, work, or daily care.",
+            "You notice persistent hopelessness, panic, or feeling unable to cope.",
+        ],
+    }
+
+
+SIGNAL_PROFILES = {
+    "stress_related": {
+        "key": "stress_related",
+        "title": "Stress-related language signal",
+        "description": (
+            "Your reflection includes themes commonly seen when someone is carrying heavy pressure—such "
+            "as feeling stretched thin, mentally fatigued, or finding it hard to switch off. "
+            "In plain terms, the model flagged stress-like wording in the text; it is a reflection aid, "
+            "not a medical judgment about you."
+        ),
+        "model_note": (
+            "Powered by an offline TF-IDF + LinearSVC classifier trained on public Reddit stress/non-stress "
+            "posts (73.6% held-out accuracy). It compares word patterns, not your full life context."
+        ),
+    },
+    "dataset_normal": {
+        "key": "dataset_normal",
+        "title": 'Matched the dataset\'s "normal" text category',
+        "description": (
+            'The model assigned this reflection to the "normal" category in its research dataset. '
+            "That describes a surface text pattern, not a wellbeing assessment. Model errors are possible, "
+            "and this result does not rule out distress."
+        ),
+        "model_note": (
+            "Trained on public social-media text. Short, calm, or matter-of-fact writing can be labelled "
+            '"normal" even when someone is genuinely struggling.'
+        ),
+    },
+    "no_clear_stress_signal": {
+        "key": "no_clear_stress_signal",
+        "title": "No clear stress-related pattern detected",
+        "description": (
+            "The model did not pick up a strong stress-related pattern in how this reflection is worded. "
+            "Because language models can miss subtle feelings or calm phrasing, this never means you "
+            "should dismiss what you are going through."
+        ),
+        "model_note": (
+            "Powered by an offline TF-IDF + LinearSVC classifier trained on public Reddit posts. "
+            "Always trust your lived experience over a text score."
+        ),
+    },
+    "supportive_follow_up": {
+        "key": "supportive_follow_up",
+        "title": "Language patterns that may warrant additional support",
+        "description": (
+            "The model associated this text with a broad distress-related category in its training data. "
+            "While automated text models make mistakes and cannot assess your wellbeing, it may help to "
+            "check in with someone you trust or a qualified professional."
+        ),
+        "model_note": (
+            "MindCare intentionally hides raw research class names and does not use this model as a "
+            "diagnosis or crisis detector."
+        ),
+    },
+    "general_reflection": {
+        "key": "general_reflection",
+        "title": "Your reflection has been analysed",
+        "description": (
+            "The research model returned a category that MindCare does not translate into a specific "
+            "wellbeing signal. No conclusion about your wellbeing should be drawn from it."
+        ),
+        "model_note": "Research prototype output for self-reflection only.",
+    },
+}
+
+
+def _build_language_signal(raw_label, reflection=""):
+    """Convert training labels into broad, empathetic, non-diagnostic feedback."""
     label = str(raw_label).strip().lower().replace("-", "_")
 
     if label in STRESS_LABELS:
-        signal = {
-            "key": "stress_related",
-            "title": "Stress-related language signal",
-            "description": (
-                "The model found language patterns similar to examples labelled as stress "
-                "in its research training data. This describes the text pattern, not your mental-health status."
-            ),
-        }
-        suggestions = [
-            {"title": "Try a breathing exercise", "description": "Take a comfortable pause with a short breathing activity.", "route": "/toolkit"},
-            {"title": "Write in your Mood Journal", "description": "Reflect on what has been taking up your energy recently.", "route": "/journal"},
-        ]
+        profile_key = "stress_related"
     elif label == "normal":
-        signal = {
-            "key": "dataset_normal",
-            "title": 'Matched the dataset\'s "normal" text category',
-            "description": (
-                "The model assigned this reflection to the \"normal\" category in its research dataset. "
-                "That is a text label, not a wellbeing assessment. Model errors are possible, and this result "
-                "does not rule out distress."
-            ),
-        }
-        suggestions = [
-            {"title": "Continue your personal reflection", "description": "Use the Mood Journal to note anything you would like to remember.", "route": "/journal"},
-            {"title": "Explore the Calm Toolkit", "description": "Choose a breathing or grounding activity at your own pace.", "route": "/toolkit"},
-        ]
+        profile_key = "dataset_normal"
     elif label in LOW_SIGNAL_LABELS:
-        signal = {
-            "key": "no_clear_stress_signal",
-            "title": "No clear stress-related pattern detected",
-            "description": (
-                "The model did not identify a strong stress-related pattern in this text. "
-                "This does not mean that everything is fine or that you are not experiencing distress."
-            ),
-        }
-        suggestions = [
-            {"title": "Continue your personal reflection", "description": "Use the Mood Journal to note anything you would like to remember.", "route": "/journal"},
-            {"title": "Explore the Calm Toolkit", "description": "Choose a breathing or grounding activity at your own pace.", "route": "/toolkit"},
-        ]
+        profile_key = "no_clear_stress_signal"
     elif label in DISTRESS_LABELS:
         # Do not expose dataset labels such as depression, anxiety, or suicidal as diagnoses.
-        signal = {
-            "key": "supportive_follow_up",
-            "title": "Language patterns that may warrant additional support",
-            "description": (
-                "The model associated this text with a broad distress-related category in its "
-                "training data. This can be wrong and cannot determine what you are experiencing. "
-                "Consider speaking with someone you trust or a qualified professional."
-            ),
-        }
-        suggestions = [
-            {"title": "Find human support", "description": "Explore ways to connect with a trusted person or a qualified professional.", "route": "/support"},
-            {"title": "Write down what would help", "description": "Use the Mood Journal to organise your thoughts, only if that feels useful.", "route": "/journal"},
-        ]
+        profile_key = "supportive_follow_up"
     else:
-        signal = {
-            "key": "general_reflection",
-            "title": "Your reflection has been analysed",
-            "description": (
-                "The research model returned a category that MindCare does not translate into a "
-                "specific wellbeing signal. No conclusion about your wellbeing should be drawn from it."
-            ),
-        }
-        suggestions = [
-            {"title": "Explore the Calm Toolkit", "description": "Choose a gentle activity if you would find one useful.", "route": "/toolkit"},
-            {"title": "Find support resources", "description": "See options for reaching out to a trusted person or professional.", "route": "/support"},
-        ]
+        profile_key = "general_reflection"
 
-    return {"signal": signal, "suggestions": suggestions, "disclaimer": DISCLAIMER}
+    signal = dict(SIGNAL_PROFILES[profile_key])
+    themes = _extract_themes(reflection)
+    theme_keys = {item["key"] for item in themes}
+
+    return {
+        "signal": signal,
+        "themes": themes,
+        "suggestions": _build_suggestions(profile_key, theme_keys),
+        "educational_context": _build_educational_context(profile_key, theme_keys),
+        "disclaimer": DISCLAIMER,
+    }
 
 
 @app.after_request
 def prevent_language_signal_response_caching(response):
-    if request.path == "/api/language-signal":
+    if request.path in ("/api/language-signal", "/api/nearby-care"):
         response.headers["Cache-Control"] = "no-store, private"
         response.headers["Pragma"] = "no-cache"
     return response
@@ -236,7 +476,7 @@ def language_signal():
 
     try:
         prediction = str(model.predict([reflection])[0])
-        result = _build_language_signal(prediction)
+        result = _build_language_signal(prediction, reflection)
     except Exception:
         # Avoid returning the raw class or logging any submitted reflection text.
         return jsonify({"error": "The language analysis could not be completed."}), 500
@@ -246,6 +486,49 @@ def language_signal():
         "reflection": reflection,
         "language_cues": _extract_language_cues(reflection),
     })
+    return jsonify(result), 200
+
+
+@app.post("/api/care-guidance")
+def care_guidance():
+    """Return specialist matching and visit-prep questions for selected concerns."""
+    if not request.is_json:
+        return jsonify({"error": "Content-Type must be application/json"}), 415
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"error": "Request body must be a JSON object"}), 400
+    concerns = payload.get("concerns")
+    if concerns is not None and not isinstance(concerns, list):
+        return jsonify({"error": "concerns must be a list of strings"}), 400
+    return jsonify(build_care_guidance(concerns)), 200
+
+
+@app.post("/api/nearby-care")
+def nearby_care():
+    """Look up nearby psychiatric/counseling clinics without storing location."""
+    if not request.is_json:
+        return jsonify({"error": "Content-Type must be application/json"}), 415
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"error": "Request body must be a JSON object"}), 400
+
+    concerns = payload.get("concerns")
+    if concerns is not None and not isinstance(concerns, list):
+        return jsonify({"error": "concerns must be a list of strings"}), 400
+
+    try:
+        radius_m = int(payload.get("radius_m", 10000))
+        result = search_nearby_care(
+            query=payload.get("query"),
+            lat=payload.get("lat"),
+            lon=payload.get("lon"),
+            care_type=payload.get("care_type", "all"),
+            concerns=concerns,
+            radius_m=radius_m,
+        )
+    except (TypeError, ValueError) as exc:
+        return jsonify({"error": str(exc)}), 400
+
     return jsonify(result), 200
 
 
