@@ -45,3 +45,24 @@ export async function findNearbyCare(params) {
   }
   return payload
 }
+
+export async function getResearchMetrics() {
+  let response
+  try {
+    response = await fetch('/api/research-metrics')
+  } catch {
+    throw new Error('Unable to reach the MindCare Research Lab API. Check that Flask is running.')
+  }
+
+  const payload = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    if (response.status === 503 || payload.code === 'metrics_not_ready') {
+      throw new Error(payload.error || 'Evaluation metrics artifact (ml/artifacts/metrics.json) is not available yet.')
+    }
+    throw new Error(payload.error || 'Unable to load evaluation metrics.')
+  }
+  if (!payload.performance || !payload.confusion_matrix) {
+    throw new Error('The Research Lab API returned an incomplete metrics payload.')
+  }
+  return payload
+}
