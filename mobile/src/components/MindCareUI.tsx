@@ -16,7 +16,11 @@ interface HeaderProps {
   onOpenSupport: () => void;
 }
 
-export function MindCareHeader({ apiConnected, onOpenSupport }: HeaderProps) {
+export function MindCareHeader({
+  apiConnected,
+  onOpenSupport,
+  onOpenResearchLab,
+}: HeaderProps & { onOpenResearchLab?: () => void }) {
   return (
     <View style={styles.topbar}>
       <View style={styles.brandRow}>
@@ -55,15 +59,29 @@ export function MindCareHeader({ apiConnected, onOpenSupport }: HeaderProps) {
         </View>
       </View>
 
-      <TouchableOpacity
-        style={styles.supportPill}
-        onPress={onOpenSupport}
-        activeOpacity={0.8}
-        accessibilityLabel="Get support and server settings"
-      >
-        <Ionicons name="heart-outline" size={15} color={colors.green} />
-        <Text style={styles.supportPillText}>Support</Text>
-      </TouchableOpacity>
+      <View style={styles.headerActions}>
+        {onOpenResearchLab ? (
+          <TouchableOpacity
+            style={styles.labPill}
+            onPress={onOpenResearchLab}
+            activeOpacity={0.8}
+            accessibilityLabel="Open Research Lab metrics"
+          >
+            <Ionicons name="flask-outline" size={14} color={colors.green} />
+            <Text style={styles.supportPillText}>Lab</Text>
+          </TouchableOpacity>
+        ) : null}
+
+        <TouchableOpacity
+          style={styles.supportPill}
+          onPress={onOpenSupport}
+          activeOpacity={0.8}
+          accessibilityLabel="Get support and server settings"
+        >
+          <Ionicons name="heart-outline" size={15} color={colors.green} />
+          <Text style={styles.supportPillText}>Support</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
@@ -225,6 +243,22 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
     color: colors.mutedText,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  labPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.paleGreen,
+    borderWidth: 1,
+    borderColor: '#cfe4d3',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
   },
   supportPill: {
     flexDirection: 'row',

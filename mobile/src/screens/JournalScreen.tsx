@@ -29,7 +29,7 @@ export default function JournalScreen({
 }: {
   onEntriesChanged: () => void;
   onOpenCareFinder: (concerns: string[]) => void;
-  onNavigateTab: (tab: 'Planner' | 'Toolkit') => void;
+  onNavigateTab: (tab: 'XAI' | 'Planner' | 'Toolkit') => void;
 }) {
   const [mood, setMood] = useState<JournalEntry['mood']>('Okay');
   const [note, setNote] = useState('');
@@ -211,6 +211,41 @@ export default function JournalScreen({
                 <Text style={styles.signalDescription}>{signalResult.signal.description}</Text>
                 {signalResult.signal.model_note ? (
                   <Text style={styles.modelNote}>{signalResult.signal.model_note}</Text>
+                ) : null}
+
+                {signalResult.model_explanation?.supported ? (
+                  <View style={styles.sectionBlock}>
+                    <Text style={styles.subHeading}>Model attribution (LinearSVC)</Text>
+                    <Text style={styles.themeSummary}>
+                      Dataset class: {signalResult.model_explanation.predicted_class} · Margin:{' '}
+                      {typeof signalResult.model_explanation.decision_score === 'number'
+                        ? (signalResult.model_explanation.decision_score >= 0
+                            ? `+${signalResult.model_explanation.decision_score.toFixed(3)}`
+                            : signalResult.model_explanation.decision_score.toFixed(3))
+                        : '—'}
+                    </Text>
+                    {signalResult.model_explanation.positive_word_contributions.length > 0 ? (
+                      <View style={[styles.phraseRow, { marginTop: 6 }]}>
+                        {signalResult.model_explanation.positive_word_contributions
+                          .slice(0, 4)
+                          .map((item) => (
+                            <View key={`pos-${item.term}`} style={styles.phrasePill}>
+                              <Text style={styles.phraseText}>
+                                +{item.contribution.toFixed(2)} “{item.term}”
+                              </Text>
+                            </View>
+                          ))}
+                      </View>
+                    ) : null}
+                    <TouchableOpacity
+                      style={{ marginTop: 8 }}
+                      onPress={() => onNavigateTab('XAI')}
+                    >
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: colors.green }}>
+                        Open full XAI breakdown &amp; stressor confirmation →
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
                 ) : null}
 
                 {signalResult.themes && signalResult.themes.length > 0 ? (

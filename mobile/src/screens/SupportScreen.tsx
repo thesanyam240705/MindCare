@@ -465,6 +465,32 @@ export default function SupportScreen({
           <Ionicons name="cloud-done-outline" size={16} color={colors.green} />
           <Text style={sharedStyles.quietButtonText}>Save & Test Connection</Text>
         </TouchableOpacity>
+        <TouchableOpacity
+          style={[sharedStyles.quietButton, { marginTop: 8 }]}
+          onPress={async () => {
+            const autoUrl = getDefaultApiBaseUrl();
+            setApiInput(autoUrl);
+            await saveApiUrl('');
+            setTestResult(`Detected default URL: ${autoUrl}. Testing...`);
+            try {
+              const health = await checkApiHealth();
+              onApiStatusChange(true);
+              setTestResult(
+                `Connected (${health.service}). NLP model ready: ${health.model_ready ? 'Yes' : 'Not trained yet'}`
+              );
+            } catch (err) {
+              onApiStatusChange(false);
+              setTestResult(
+                err instanceof Error
+                  ? err.message
+                  : `Could not reach ${autoUrl}. Verify Flask is running on port 5001.`
+              );
+            }
+          }}
+        >
+          <Ionicons name="refresh-outline" size={16} color={colors.green} />
+          <Text style={sharedStyles.quietButtonText}>Reset to Auto-Detected URL</Text>
+        </TouchableOpacity>
         {testResult ? <Text style={styles.testStatus}>{testResult}</Text> : null}
       </View>
     </ScrollView>

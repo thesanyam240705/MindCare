@@ -10,6 +10,8 @@ import {
   SafetyModal,
 } from './src/components/MindCareUI';
 import HomeScreen from './src/screens/HomeScreen';
+import LanguageSignalScreen from './src/screens/LanguageSignalScreen';
+import ResearchLabScreen from './src/screens/ResearchLabScreen';
 import DashboardScreen, { TabName } from './src/screens/DashboardScreen';
 import JournalScreen from './src/screens/JournalScreen';
 import PlannerScreen from './src/screens/PlannerScreen';
@@ -24,6 +26,7 @@ const TABS: Array<{
   activeIcon: keyof typeof Ionicons.glyphMap;
 }> = [
   { key: 'CheckIn', label: 'Check-in', icon: 'pulse-outline', activeIcon: 'pulse' },
+  { key: 'XAI', label: 'XAI', icon: 'analytics-outline', activeIcon: 'analytics' },
   { key: 'Dashboard', label: 'Dashboard', icon: 'grid-outline', activeIcon: 'grid' },
   { key: 'Journal', label: 'Journal', icon: 'book-outline', activeIcon: 'book' },
   { key: 'Planner', label: 'Planner', icon: 'calendar-outline', activeIcon: 'calendar' },
@@ -32,7 +35,7 @@ const TABS: Array<{
 
 function MindCareShell() {
   const [activeTab, setActiveTab] = useState<TabName>('CheckIn');
-  const [showSupportPage, setShowSupportPage] = useState(false);
+  const [overlayPage, setOverlayPage] = useState<'none' | 'support' | 'research'>('none');
   const [careConcerns, setCareConcerns] = useState<string[]>([]);
   const [showSafetyModal, setShowSafetyModal] = useState(false);
   const [apiConnected, setApiConnected] = useState<boolean | null>(null);
@@ -49,26 +52,50 @@ function MindCareShell() {
       <StatusBar style="dark" />
       <MindCareHeader
         apiConnected={apiConnected}
-        onOpenSupport={() => setShowSupportPage(true)}
+        onOpenResearchLab={() => setOverlayPage('research')}
+        onOpenSupport={() => setOverlayPage('support')}
       />
 
       <View style={styles.content}>
-        {showSupportPage ? (
+        {overlayPage === 'support' ? (
           <SupportScreen
-            onClose={() => setShowSupportPage(false)}
+            onClose={() => setOverlayPage('none')}
             onApiStatusChange={setApiConnected}
             initialConcerns={careConcerns}
           />
+        ) : overlayPage === 'research' ? (
+          <ResearchLabScreen
+            onBack={() => setOverlayPage('none')}
+            onOpenXai={() => {
+              setOverlayPage('none');
+              setActiveTab('XAI');
+            }}
+          />
         ) : activeTab === 'CheckIn' ? (
           <HomeScreen onOpenSafety={() => setShowSafetyModal(true)} />
+        ) : activeTab === 'XAI' ? (
+          <LanguageSignalScreen
+            onOpenResearchLab={() => setOverlayPage('research')}
+            onOpenSupport={() => setOverlayPage('support')}
+            onOpenCareFinder={(concerns) => {
+              setCareConcerns(concerns);
+              setOverlayPage('support');
+            }}
+            onNavigateTab={(tab) => setActiveTab(tab)}
+            onInsightsSaved={() => setRefreshToken((n) => n + 1)}
+          />
         ) : activeTab === 'Dashboard' ? (
-          <DashboardScreen onNavigate={setActiveTab} refreshToken={refreshToken} />
+          <DashboardScreen
+            onNavigate={setActiveTab}
+            onOpenResearchLab={() => setOverlayPage('research')}
+            refreshToken={refreshToken}
+          />
         ) : activeTab === 'Journal' ? (
           <JournalScreen
             onEntriesChanged={() => setRefreshToken((n) => n + 1)}
             onOpenCareFinder={(concerns) => {
               setCareConcerns(concerns);
-              setShowSupportPage(true);
+              setOverlayPage('support');
             }}
             onNavigateTab={(tab) => setActiveTab(tab)}
           />
@@ -79,9 +106,9 @@ function MindCareShell() {
         )}
       </View>
 
-      {!showSupportPage && <DisclaimerFooter />}
+      {overlayPage === 'none' && <DisclaimerFooter />}
 
-      {!showSupportPage && (
+      {overlayPage === 'none' && (
         <View style={styles.tabBar}>
           {TABS.map((tab) => {
             const focused = activeTab === tab.key;
@@ -94,7 +121,7 @@ function MindCareShell() {
               >
                 <Ionicons
                   name={focused ? tab.activeIcon : tab.icon}
-                  size={20}
+                  size={19}
                   color={focused ? colors.green : colors.mutedText}
                 />
                 <Text style={[styles.tabLabel, focused && styles.tabLabelActive]}>
@@ -132,7 +159,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.paper,
     borderTopWidth: 1,
     borderTopColor: colors.border,
-    paddingHorizontal: 6,
+    paddingHorizontal: 4,
     paddingVertical: 6,
   },
   tabItem: {
@@ -147,7 +174,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.paleGreen,
   },
   tabLabel: {
-    fontSize: 10,
+    fontSize: 9.5,
     fontWeight: '600',
     color: colors.mutedText,
   },
