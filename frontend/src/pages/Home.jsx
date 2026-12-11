@@ -94,6 +94,7 @@ export default function Home() {
           <a href="#how-it-works">How it works</a>
           <Link to="/dashboard">Dashboard</Link>
           <Link to="/language-checkin">Language check-in</Link>
+          <Link to="/research-lab">Research lab</Link>
           <Link to="/journal">Journal</Link>
           <Link to="/planner">Planner</Link>
           <Link to="/toolkit">Toolkit</Link>
